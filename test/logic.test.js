@@ -19,24 +19,24 @@ test('md5 与标准向量一致', () => {
 });
 
 test('BV / AV 双向转换', () => {
-    assert.equal(api.bvid2avid('BV1e7NRemEwv'), 113976755094913);
-    assert.equal(api.avid2bvid(113976755094913n), 'BV1e7NRemEwv');
+    assert.equal(api.bvid2avid('BV1xxxxxxxxx'), 993635655530436);
+    assert.equal(api.avid2bvid(993635655530436n), 'BV1xxxxxxxxx');
     assert.equal(api.avid2bvid(170001n), 'BV17x411w7KC');
 });
 
 test('normalizeBvid 拒绝非法长度与字符', () => {
-    assert.equal(api.normalizeBvid('BV1e7NRemEwv'), 'BV1e7NRemEwv');
-    assert.equal(api.normalizeBvid('bv1e7NRemEwv'), 'BV1e7NRemEwv'); // 仅规范化前缀
+    assert.equal(api.normalizeBvid('BV1xxxxxxxxx'), 'BV1xxxxxxxxx');
+    assert.equal(api.normalizeBvid('bv1xXxXxXxXx'), 'BV1xXxXxXxXx'); // 仅规范化前缀
     assert.equal(api.normalizeBvid('BV1!!!!!!!!!'), null);
-    assert.equal(api.normalizeBvid('BV1e7NRemEw'), null);
-    assert.equal(api.normalizeBvid('BV1e7NRemEwvxx'), null);
+    assert.equal(api.normalizeBvid('BV1xxxxxxxx'), null);
+    assert.equal(api.normalizeBvid('BV1xxxxxxxxxxx'), null);
     assert.equal(api.normalizeBvid(''), null);
 });
 
 test('parseOidInput 支持 BV / av / 链接 / 纯数字', () => {
-    assert.deepEqual(api.parseOidInput('BV1e7NRemEwv'), { oid: '113976755094913', bvid: 'BV1e7NRemEwv' });
-    assert.deepEqual(api.parseOidInput('https://www.bilibili.com/video/BV1e7NRemEwv?p=2'),
-        { oid: '113976755094913', bvid: 'BV1e7NRemEwv' });
+    assert.deepEqual(api.parseOidInput('BV1xxxxxxxxx'), { oid: '993635655530436', bvid: 'BV1xxxxxxxxx' });
+    assert.deepEqual(api.parseOidInput('https://www.bilibili.com/video/BV1xxxxxxxxx?p=2'),
+        { oid: '993635655530436', bvid: 'BV1xxxxxxxxx' });
     assert.deepEqual(api.parseOidInput('av170001'), { oid: '170001', bvid: 'BV17x411w7KC' });
     assert.deepEqual(api.parseOidInput('170001'), { oid: '170001', bvid: 'BV17x411w7KC' });
     assert.equal(api.parseOidInput('BV1!!!!!!!!!'), null);
@@ -66,7 +66,7 @@ test('CSV 字段转义与公式注入防护', () => {
 
 test('buildCSVBlob 分块输出内容完整（含 BOM、表头、末行）', async () => {
     const rows = Array.from({ length: 2500 }, (_, i) => ({ // 跨过 CSV_CHUNK_ROWS=2000 的分块边界
-        bvid: 'BV1e7NRemEwv', upname: 'u' + i, sex: '男', content: 'c' + i, pictures: '',
+        bvid: 'BV1xxxxxxxxx', upname: 'u' + i, sex: '男', content: 'c' + i, pictures: '',
         rpid: i, oid: 1, mid: 2, parent: 0, fans_grade: 0, ctime: 1, like: 0, level: 5, location: '北京'
     }));
     const blob = api.buildCSVBlob(rows);
@@ -184,7 +184,7 @@ test('两页抓取：置顶合并 + rpid 去重 + 顺序保持', async () => {
         }
     }))]);
 
-    const r = await api.exportVideoComments('113976755094913', 'BV1e7NRemEwv', 3, true, 0);
+    const r = await api.exportVideoComments('993635655530436', 'BV1xxxxxxxxx', 3, true, 0);
     assert.equal(r.completed, true);
     assert.equal(r.allComments.length, 3);
     assert.deepEqual(r.allComments.map(c => c.rpid), [1, 2, 3], '输出顺序应与接口顺序一致');
@@ -208,7 +208,7 @@ test('楼中楼按 data.page.count 翻页（首页不满 20 条也继续）', as
         }
     ]);
 
-    const r = await api.exportVideoComments('113976755094913', 'BV1e7NRemEwv', 3, true, 0);
+    const r = await api.exportVideoComments('993635655530436', 'BV1xxxxxxxxx', 3, true, 0);
     assert.equal(r.stats.sub, 25, '应抓满 25 条子评论');
     assert.deepEqual(r.allComments.map(c => c.rpid)[0], 10, '主评论应排在其楼中楼之前');
 });
@@ -243,7 +243,7 @@ test('并发抓取楼中楼后仍保持「主评论 → 其楼中楼」顺序', 
         }
     ]);
 
-    const r = await api.exportVideoComments('113976755094913', 'BV1e7NRemEwv', 3, true, 0);
+    const r = await api.exportVideoComments('993635655530436', 'BV1xxxxxxxxx', 3, true, 0);
     assert.deepEqual(r.allComments.map(c => c.rpid), [100, 101, 102, 103, 200, 201, 202, 203]);
 });
 
@@ -258,7 +258,7 @@ test('主评论数量上限在主评论粒度生效', async () => {
         }
     }))]);
 
-    const r = await api.exportVideoComments('113976755094913', 'BV1e7NRemEwv', 3, false, 3);
+    const r = await api.exportVideoComments('993635655530436', 'BV1xxxxxxxxx', 3, false, 3);
     assert.equal(r.stats.main, 3);
     assert.equal(r.completed, true);
     assert.equal(env.calls.filter(u => u.includes('reply/wbi/main')).length, 1, '达到上限后不应再翻页');
@@ -270,7 +270,7 @@ test('取消后返回已抓取的部分数据', async () => {
         body: { code: 0, data: { cursor: cursor('OFF1', false), replies: [makeReply(1)] } }
     }))]);
 
-    const promise = api.exportVideoComments('113976755094913', 'BV1e7NRemEwv', 3, true, 0);
+    const promise = api.exportVideoComments('993635655530436', 'BV1xxxxxxxxx', 3, true, 0);
     setTimeout(() => api.setCancel(true), 5);
     const r = await promise;
     assert.equal(r.completed, false);
@@ -285,7 +285,7 @@ test('AbortSignal 能中断在途请求而不是等 15s 超时', async () => {
     }))]);
     const ac = new AbortController();
     const t0 = Date.now();
-    const promise = api.exportVideoComments('1', 'BV1e7NRemEwv', 3, true, 0, { signal: ac.signal });
+    const promise = api.exportVideoComments('1', 'BV1xxxxxxxxx', 3, true, 0, { signal: ac.signal });
     setTimeout(() => ac.abort(), 30);
     const r = await promise;
     assert.equal(r.completed, false);
@@ -299,7 +299,7 @@ test('楼中楼抓取失败会记录楼层且不影响主流程', async () => {
         mainRoute(() => ({ body: { code: 0, data: { cursor: cursor(null, true), replies: [makeReply(7, { rcount: 5 })] } } })),
         { match: 'x/v2/reply/reply', handler: () => ({ body: { code: -352, message: '风控校验失败' } }) }
     ]);
-    const r = await api.exportVideoComments('1', 'BV1e7NRemEwv', 3, true, 0);
+    const r = await api.exportVideoComments('1', 'BV1xxxxxxxxx', 3, true, 0);
     assert.equal(r.stats.main, 1);
     assert.deepEqual(r.failedFloors, ['7']);
 });
@@ -331,8 +331,8 @@ test('投稿列表按 bvid 去重，且只抓一次', async () => {
                             page: { count: 2 },
                             list: {
                                 vlist: pn === 1
-                                    ? [{ aid: 1, bvid: 'BV1e7NRemEwv', title: 'a' }]
-                                    : [{ aid: 1, bvid: 'BV1e7NRemEwv', title: 'a' }, { aid: 2, bvid: 'BV17x411w7KC', title: 'b' }]
+                                    ? [{ aid: 1, bvid: 'BV1xxxxxxxxx', title: 'a' }]
+                                    : [{ aid: 1, bvid: 'BV1xxxxxxxxx', title: 'a' }, { aid: 2, bvid: 'BV17x411w7KC', title: 'b' }]
                             }
                         }
                     }

@@ -61,7 +61,7 @@ test('removeEntry 连同外层包裹一起摘掉（路由切换前调用）', ()
 test('handleUrlChange 能从 URL 识别 BVID', () => {
     api.handleUrlChange();
     api.stopEntryWatchdog();   // 别让看门狗把测试进程拖住
-    assert.equal(document.getElementById('video-bvid').value, 'BV1e7NRemEwv');
+    assert.equal(document.getElementById('video-bvid').value, 'BV1xxxxxxxxx');
 });
 
 test('startProgressUI / setView 切换视图不抛异常', () => {
@@ -113,7 +113,7 @@ test('displayStats 渲染看板并标记中断状态', () => {
 });
 
 test('端到端：点击「开始导出」走通 抓取 → CSV → 看板', async () => {
-    document.getElementById('video-bvid').value = 'BV1e7NRemEwv';
+    document.getElementById('video-bvid').value = 'BV1xxxxxxxxx';
     document.getElementById('video-delay').value = '100';
     document.getElementById('video-subcomments').checked = true;
 

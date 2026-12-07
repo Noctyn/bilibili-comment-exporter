@@ -253,8 +253,8 @@ export function loadBCE({ dom = 'null' } = {}) {
 
     globalThis.window = {
         location: {
-            href: 'https://www.bilibili.com/video/BV1e7NRemEwv?p=1',
-            pathname: '/video/BV1e7NRemEwv',
+            href: 'https://www.bilibili.com/video/BV1xxxxxxxxx?p=1',
+            pathname: '/video/BV1xxxxxxxxx',
             hostname: 'www.bilibili.com'
         },
         addEventListener: noop,
@@ -287,7 +287,7 @@ export function loadBCE({ dom = 'null' } = {}) {
 export function makeReply(rpid, extra = {}) {
     return {
         rpid,
-        oid: 113976755094913,
+        oid: 993635655530436,
         mid: 1000 + rpid,
         rcount: 0,
         parent: 0,
