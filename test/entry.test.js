@@ -110,3 +110,76 @@ test('页面彻底安静时，看门狗也能把入口补上', async () => {
         assert.ok(document.getElementById('bili-cmt-entry'), '看门狗没能把入口补上');
     });
 });
+
+test('Vue 2 SSR 未水合（#app 带 data-server-rendered）时绝不注入，水合后重新计稳定期', async () => {
+    await withWatchdogStopped(async () => {
+        const app = document.getElementById('app');
+        api.removeEntry();
+        api.resetEntryState();
+        setHost(4); // 模拟 B 站 SSR 初始 HTML 里就自带 4 个工具栏子项
+        app.setAttribute('data-server-rendered', 'true');
+
+        try {
+            assert.equal(api.isHostHydrating(document.querySelector(HOST_SELECTOR)), true);
+            assert.equal(api.tryInjectEntry(), false, '未水合时不得注入');
+
+            await sleep(900); // 超过 800ms 稳定期，但依然未水合
+            assert.equal(api.tryInjectEntry(), false, '未水合期间就算静止超过 800ms 也不得注入');
+            assert.equal(api.entryInjectAllowed(), false);
+            assert.equal(document.getElementById('bili-cmt-entry'), null);
+
+            // 模拟 video.*.js 终于加载并完成 Vue 2 水合：移除 data-server-rendered
+            app.removeAttribute('data-server-rendered');
+            assert.equal(api.isHostHydrating(document.querySelector(HOST_SELECTOR)), false);
+            // 水合刚完成的第一次检查只开始计时，不立刻注入（防止沿用未水合阶段的静止期）
+            assert.equal(api.tryInjectEntry(), false, '水合后应重新计稳定期');
+
+            await sleep(900);
+            assert.equal(api.entryInjectAllowed(), true);
+            assert.equal(api.tryInjectEntry(), true, '水合完成并稳定 800ms 后应成功注入');
+            assert.ok(document.getElementById('bili-cmt-entry'));
+        } finally {
+            app.removeAttribute('data-server-rendered');
+        }
+    });
+});
+
+test('带 __INITIAL_STATE__.insertScripts 的延迟水合页需等 Vue 实例挂载后再注入', async () => {
+    await withWatchdogStopped(async () => {
+        const app = document.getElementById('app');
+        const prevState = globalThis.window.__INITIAL_STATE__;
+        const prevVue = app.__vue__;
+        const prevVueApp = app.__vue_app__;
+        api.removeEntry();
+        api.resetEntryState();
+        setHost(4);
+        globalThis.window.__INITIAL_STATE__ = { insertScripts: ['//s1.hdslb.com/bfs/static/jinkela/video/video.mock.js'] };
+        delete app.__vue__;
+        delete app.__vue_app__;
+
+        try {
+            assert.equal(api.isHostHydrating(document.querySelector(HOST_SELECTOR)), true);
+            assert.equal(api.tryInjectEntry(), false, '主包未挂载 Vue 实例前不得注入');
+
+            await sleep(900);
+            assert.equal(api.tryInjectEntry(), false);
+            assert.equal(document.getElementById('bili-cmt-entry'), null);
+
+            // 模拟 Vue 3 或 Vue 2 完成挂载
+            app.__vue_app__ = { _instance: {} };
+            assert.equal(api.isHostHydrating(document.querySelector(HOST_SELECTOR)), false);
+            assert.equal(api.tryInjectEntry(), false, '挂载后首次仅启动观察计时');
+
+            await sleep(900);
+            assert.equal(api.tryInjectEntry(), true, '挂载并稳定 800ms 后应成功注入');
+            assert.ok(document.getElementById('bili-cmt-entry'));
+        } finally {
+            if (prevState === undefined) delete globalThis.window.__INITIAL_STATE__;
+            else globalThis.window.__INITIAL_STATE__ = prevState;
+            if (prevVue === undefined) delete app.__vue__;
+            else app.__vue__ = prevVue;
+            if (prevVueApp === undefined) delete app.__vue_app__;
+            else app.__vue_app__ = prevVueApp;
+        }
+    });
+});
