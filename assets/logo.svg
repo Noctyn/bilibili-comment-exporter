@@ -1,34 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
-    <linearGradient id="biliGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fb7299" />
-      <stop offset="100%" stop-color="#00aeec" />
+    <linearGradient id="bce-bg" x1="0" y1="0" x2="0" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF82A8" />
+      <stop offset="55%" stop-color="#FB7299" />
+      <stop offset="100%" stop-color="#EA5682" />
     </linearGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#000000" flood-opacity="0.25" />
-    </filter>
   </defs>
 
-  <!-- App Icon Background -->
-  <rect width="100" height="100" rx="22" fill="none" />
+  <!-- Squircle App Badge -->
+  <rect width="128" height="128" rx="30" fill="url(#bce-bg)" />
+  <rect x="1.5" y="1.5" width="125" height="125" rx="28.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="3" />
 
-  <!-- TV Antennae -->
-  <path d="M36 24 L46 34 M64 24 L54 34" stroke="url(#biliGrad)" stroke-width="5" stroke-linecap="round" />
-  <circle cx="36" cy="24" r="3" fill="#fb7299" />
-  <circle cx="64" cy="24" r="3" fill="#00aeec" />
+  <!-- Bilibili Twin Antennae -->
+  <path d="M43 22.5 L54.5 35.5 M85 22.5 L73.5 35.5" fill="none" stroke="#FFFFFF" stroke-width="7.5" stroke-linecap="round" />
 
-  <!-- Main TV Body -->
-  <rect x="18" y="32" width="64" height="48" rx="12" fill="none" stroke="url(#biliGrad)" stroke-width="5.5" filter="url(#shadow)" />
-  
-  <!-- TV Screen -->
-  <rect x="23.5" y="37.5" width="53" height="37" rx="8" fill="#202226" />
+  <!-- Comment Speech Bubble -->
+  <path d="M38 34 H90 A16 16 0 0 1 106 50 V76 A16 16 0 0 1 90 92 H49.5 Q46.5 92 44.1 93.8 L28.5 105.5 C25.3 107.9 22 106.5 22 102.5 V50 A16 16 0 0 1 38 34 Z" fill="#FFFFFF" />
 
-  <!-- Speech Bubble inside Screen (representing comments) -->
-  <path d="M33 46 h22 c2 0 4 1.5 4 3.5 v9 c0 2 -2 3.5 -4 3.5 h-4 l-5 4 v-4 h-9 c-2 0 -4 -1.5 -4 -3.5 v-9 c0 -2 2 -3.5 4 -3.5 z" fill="#18191c" stroke="url(#biliGrad)" stroke-width="2" stroke-linejoin="round" />
-
-  <!-- Download Arrow overlaying the right side of the screen -->
-  <g stroke="url(#biliGrad)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
-    <line x1="66" y1="46" x2="66" y2="64" />
-    <polyline points="60 58 66 64 72 58" />
+  <!-- Export Arrow & Tray -->
+  <g fill="none" stroke="url(#bce-bg)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="64" y1="45" x2="64" y2="66" />
+    <polyline points="52.5 56 64 67.5 75.5 56" />
+    <line x1="48" y1="80" x2="80" y2="80" />
   </g>
 </svg>
