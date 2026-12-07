@@ -3109,7 +3109,7 @@
                             <button type="button" id="bili-cmt-fill-bvid" class="bili-cmt-quick-fill" hidden>填入当前视频</button>
                         </div>
                         <div class="bili-cmt-input-wrap has-clear">
-                            <input type="text" id="video-bvid" placeholder="例如: BV1VJ4m1jk34K 或粘贴视频链接" />
+                            <input type="text" id="video-bvid" placeholder="例如: BV1xxxxxxxxx 或粘贴视频链接" />
                             <button type="button" class="bili-cmt-input-clear" data-clear-for="video-bvid" aria-label="清空输入" title="清空">${CLEAR_ICON_SVG}</button>
                         </div>
                     </div>

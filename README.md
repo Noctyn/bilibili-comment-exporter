@@ -70,13 +70,13 @@
 
 | 字段名称 | 类型 | 说明 | 示例 |
 | :--- | :--- | :--- | :--- |
-| `bvid` | String | 视频 BV 号 | `BV1e7NRemEwv` |
+| `bvid` | String | 视频 BV 号 | `BV1xxxxxxxxx` |
 | `upname` | String | 评论者用户名 | `用户A` |
 | `sex` | String | 评论者性别 | `男` / `女` / `保密` |
 | `content` | String | 评论正文内容 | `精彩的视频！` |
 | `pictures` | String | 评论附带图片 URL（多张图片以 `;` 分隔） | `https://i0.hdslb.com/...` |
 | `rpid` | Number | 当前评论 ID | `243795113873` |
-| `oid` | Number | 视频 AVID（十进制数字） | `113976755094913` |
+| `oid` | Number | 视频 AVID（十进制数字） | `993635655530436` |
 | `mid` | Number | 评论者 UID | `123456` |
 | `parent` | Number | 父评论 ID（一级评论为 `0`，子评论为对应父评论 ID） | `0` |
 | `fans_grade` | Number | 是否佩戴粉丝勋章（`0`：未佩戴，`1`：已佩戴）* | `1` |
