@@ -23,7 +23,7 @@ const EXPOSE = `
         getCachedWbiKeys, invalidateWbiKeys, sleep, rateLimiter, buildCSVBlob,
         mapWithConcurrency, buildPanel, init, handleUrlChange, syncDarkTheme,
         startProgressUI, displayStats, setView, togglePanel, log, flushLogBuffer,
-        tryInjectEntry, removeEntry, entryInjectAllowed, scheduleInject, watchUrlChanges,
+        tryInjectEntry, removeEntry, entryInjectAllowed, isHostHydrating, scheduleInject, watchUrlChanges,
         resetEntryState, startEntryWatchdog, stopEntryWatchdog,
         setCancel: v => { shouldCancel = v; },
         setExportStart: v => { exportStartTime = v; },
@@ -127,6 +127,7 @@ function makeElement(ctx, id = '', isFragment = false) {
         classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
         setAttribute(name, value) { attrs[name] = String(value); },
         getAttribute(name) { return name in attrs ? attrs[name] : null; },
+        hasAttribute(name) { return name in attrs; },
         removeAttribute(name) { delete attrs[name]; },
         appendChild: appendChildImpl,
         removeChild(child) {

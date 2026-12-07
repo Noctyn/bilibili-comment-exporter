@@ -5,7 +5,7 @@
 // @supportURL   https://github.com/Noctyn/bilibili-comment-exporter/issues
 // @updateURL    https://raw.githubusercontent.com/Noctyn/bilibili-comment-exporter/main/bilibili_comment_exporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/Noctyn/bilibili-comment-exporter/main/bilibili_comment_exporter.user.js
-// @version      0.5.3
+// @version      0.5.4
 // @description  一款基于 Bilibili API 的视频评论区导出工具，入口集成在视频工具栏与 UP 主空间页中，支持导出主评论和楼中楼为 CSV（UTF-8 BOM 防乱码），并带有实时 IP 属地、等级及性别数据统计看板。
 // @author       heroxv
 // @license      MIT
@@ -634,10 +634,10 @@
 
     // ==========================================
     // 5. CSS Styling (Injected)
-    // 设计语言对齐 B 站 Web 端：品牌粉 #FB7299、扁平白卡、1px 细边框、12px 圆角，
-    // 文字层级 18191C / 61666D / 9499A0，避免玻璃拟态与渐变大圆角等非原生元素。
+    // 设计语言对齐 B 站 Web 端：品牌粉 #FB7299（小字语义色 #D63B6B 保证 WCAG 对比度）、
+    // 扁平白卡、1px 细边框、14px 面板圆角，文字层级 18191C / 52575E / 6E747C。
     // ==========================================
-    const BCE_FONT = '"PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const BCE_FONT = '"PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
     const CSS_STYLES = `
         /* ========== 视频工具栏入口 ========== */
@@ -651,20 +651,32 @@
             line-height: 1;
             color: #61666d;
             height: 100%;
-            padding: 0 6px;
+            padding: 0 8px;
             border-radius: 6px;
             user-select: none;
             -webkit-user-select: none;
             white-space: nowrap;
-            transition: color 0.2s ease, background-color 0.2s ease;
+            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
             font-family: ${BCE_FONT};
         }
         .bili-cmt-entry:hover { color: #00aeec; }
-        .bili-cmt-entry:active { color: #00a1d6; }
+        .bili-cmt-entry:active { color: #00a1d6; transform: scale(0.96); }
         .bili-cmt-entry:focus-visible { outline: 2px solid #00aeec; outline-offset: 2px; }
         .bili-cmt-entry svg { display: block; width: 24px; height: 24px; flex-shrink: 0; }
         .bili-cmt-entry.bili-cmt-dark { color: #a2a7ae; }
         .bili-cmt-entry.bili-cmt-dark:hover { color: #40c4f5; }
+        .bili-cmt-entry.is-exporting { color: #d63b6b; background: rgba(251, 114, 153, 0.08); }
+        .bili-cmt-entry.bili-cmt-dark.is-exporting { color: #ff85ad; background: rgba(251, 114, 153, 0.16); }
+        .bili-cmt-entry.is-exporting::after,
+        .bili-cmt-entry-space.is-exporting::after {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #fb7299;
+            margin-left: 2px;
+            animation: bcePulse 1.4s ease-in-out infinite;
+        }
 
         /* ========== 空间页入口 ========== */
         .bili-cmt-entry-space {
@@ -675,9 +687,9 @@
             height: 34px;
             padding: 0 16px;
             margin-left: 8px;
-            border: none;
+            border: 1px solid rgba(255, 255, 255, 0.22);
             border-radius: 8px;
-            background: rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.16);
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
             color: #fff;
@@ -689,20 +701,22 @@
             user-select: none;
             -webkit-user-select: none;
             white-space: nowrap;
-            transition: background-color 0.2s ease, transform 0.15s ease;
+            transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
         }
-        .bili-cmt-entry-space:hover { background: rgba(255, 255, 255, 0.3); }
-        .bili-cmt-entry-space:active { transform: scale(0.97); }
+        .bili-cmt-entry-space:hover { background: rgba(255, 255, 255, 0.28); border-color: rgba(255, 255, 255, 0.36); }
+        .bili-cmt-entry-space:active { transform: scale(0.96); }
         .bili-cmt-entry-space:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
         .bili-cmt-entry-space svg { width: 16px; height: 16px; }
+        .bili-cmt-entry-space.is-exporting { background: rgba(251, 114, 153, 0.85); border-color: rgba(255, 255, 255, 0.45); }
         .bili-cmt-entry-space.bili-cmt-entry-space-legacy {
             height: 38px;
+            border-color: #e3e5e7;
             background: #f1f2f3;
             color: #61666d;
             backdrop-filter: none;
             -webkit-backdrop-filter: none;
         }
-        .bili-cmt-entry-space.bili-cmt-entry-space-legacy:hover { background: #e3e5e7; color: #fb7299; }
+        .bili-cmt-entry-space.bili-cmt-entry-space-legacy:hover { background: #e3e5e7; color: #d63b6b; }
 
         /* ========== Toast ========== */
         .bili-cmt-toast-container {
@@ -720,17 +734,21 @@
         }
         .bili-cmt-toast {
             pointer-events: auto;
+            cursor: pointer;
             display: flex;
             align-items: center;
             gap: 8px;
-            background: rgba(24, 25, 28, 0.92);
+            background: rgba(24, 25, 28, 0.94);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             color: #fff;
             font-size: 13px;
             font-weight: 500;
             padding: 10px 16px;
-            border-radius: 8px;
-            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
-            animation: bceToastIn 0.22s ease;
+            border-radius: 10px;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
+            animation: bceToastIn 220ms cubic-bezier(0.23, 1, 0.32, 1);
             max-width: 68vw;
             word-break: break-word;
             line-height: 1.4;
@@ -739,79 +757,110 @@
         .bili-cmt-toast.success svg { color: #5ad48a; }
         .bili-cmt-toast.error svg { color: #ff7a7a; }
         .bili-cmt-toast.info svg { color: #60c8f5; }
-        .bili-cmt-toast.out { animation: bceToastOut 0.2s ease forwards; }
+        .bili-cmt-toast.out { animation: bceToastOut 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards; }
         @keyframes bceToastIn {
-            from { opacity: 0; transform: translateY(-12px); }
-            to { opacity: 1; transform: translateY(0); }
+            from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
         }
         @keyframes bceToastOut {
-            to { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 0; transform: translateY(-8px) scale(0.98); }
+        }
+        @keyframes bcePulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.85); }
         }
 
         /* ========== 面板基础 ========== */
         .bili-cmt-panel {
-            /* 浅色主题令牌（对齐 B 站 Web 端取色） */
+            /* 浅色主题令牌（对齐 B 站 Web 端取色，兼顾文本对比度 ≥ 4.5:1） */
             --bce-brand: #fb7299;
             --bce-brand-hover: #ff85ad;
             --bce-brand-active: #e45c87;
-            --bce-brand-weak: rgba(251, 114, 153, 0.1);
-            --bce-blue: #00aeec;
-            --bce-green: #0fa958;
-            --bce-orange: #ff8a00;
-            --bce-red: #f45b5b;
+            --bce-brand-text: #d63b6b;
+            --bce-brand-weak: rgba(251, 114, 153, 0.11);
+            --bce-brand-shadow: 0 4px 12px rgba(251, 114, 153, 0.28);
+            --bce-blue: #009bd6;
+            --bce-green: #0a8f49;
+            --bce-green-weak: rgba(15, 169, 88, 0.1);
+            --bce-orange: #c96a00;
+            --bce-orange-weak: rgba(255, 138, 0, 0.12);
+            --bce-red: #dc3f47;
+            --bce-red-weak: rgba(244, 91, 91, 0.08);
             --bce-text-1: #18191c;
-            --bce-text-2: #61666d;
-            --bce-text-3: #9499a0;
-            --bce-line: #e3e5e7;
-            --bce-line-weak: #f1f2f3;
-            --bce-fill-1: #f6f7f8;
-            --bce-fill-2: #f1f2f3;
+            --bce-text-2: #52575e;
+            --bce-text-3: #6e747c;
+            --bce-line: #dfe1e5;
+            --bce-line-weak: #eff0f2;
+            --bce-fill-1: #f6f7f9;
+            --bce-fill-2: #edeff2;
             --bce-surface: #ffffff;
             --bce-seg-active: #ffffff;
-            --bce-shadow: 0 12px 40px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
-            --bce-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+            --bce-shadow: 0 18px 48px rgba(15, 20, 30, 0.14), 0 4px 12px rgba(15, 20, 30, 0.05);
+            --bce-shadow-sm: 0 1px 3px rgba(15, 20, 30, 0.08), 0 1px 1px rgba(15, 20, 30, 0.04);
+            --bce-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
             position: fixed;
             right: 24px;
             bottom: 24px;
-            width: 460px;
+            width: 452px;
             max-width: calc(100vw - 32px);
             z-index: 100000;
             background: var(--bce-surface);
             border: 1px solid var(--bce-line);
-            border-radius: 12px;
+            border-radius: 14px;
             box-shadow: var(--bce-shadow);
             font-family: ${BCE_FONT};
             color: var(--bce-text-1);
             display: flex;
             flex-direction: column;
-            max-height: min(88vh, 800px);
+            max-height: min(88vh, 880px);
             overflow: hidden;
             box-sizing: border-box;
             text-align: left;
             -webkit-font-smoothing: antialiased;
+            transform-origin: bottom right;
             opacity: 0;
             visibility: hidden;
-            transform: translateY(8px) scale(0.99);
-            transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 0.61, 0.36, 1), visibility 0.2s;
+            transform: translateY(10px) scale(0.96);
+            transition: opacity 150ms var(--bce-ease-out), transform 150ms var(--bce-ease-out), visibility 150ms;
         }
-        .bili-cmt-panel.bili-cmt-open { opacity: 1; visibility: visible; transform: none; }
-        .bili-cmt-panel.bili-cmt-dragging { transition: none; user-select: none; }
+        .bili-cmt-panel.bili-cmt-open {
+            opacity: 1;
+            visibility: visible;
+            transform: none;
+            transition: opacity 220ms var(--bce-ease-out), transform 220ms var(--bce-ease-out), visibility 0ms;
+        }
+        .bili-cmt-panel.bili-cmt-dragging {
+            transition: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
         .bili-cmt-panel.bili-cmt-dark {
+            --bce-brand-text: #ff85ad;
             --bce-brand-weak: rgba(251, 114, 153, 0.16);
-            --bce-text-1: #e3e5e7;
-            --bce-text-2: #a2a7ae;
-            --bce-text-3: #71767d;
-            --bce-line: #2f3134;
-            --bce-line-weak: #26282b;
-            --bce-fill-1: #1b1c1f;
-            --bce-fill-2: #26282b;
+            --bce-brand-shadow: 0 4px 14px rgba(251, 114, 153, 0.22);
+            --bce-blue: #40c4f5;
+            --bce-green: #45d187;
+            --bce-green-weak: rgba(69, 209, 135, 0.14);
+            --bce-orange: #ffa940;
+            --bce-orange-weak: rgba(255, 169, 64, 0.14);
+            --bce-red: #ff7875;
+            --bce-red-weak: rgba(255, 120, 117, 0.12);
+            --bce-text-1: #eceef0;
+            --bce-text-2: #adb2b9;
+            --bce-text-3: #868c95;
+            --bce-line: #32353a;
+            --bce-line-weak: #27292e;
+            --bce-fill-1: #1a1b1f;
+            --bce-fill-2: #282a2f;
             --bce-surface: #212226;
-            --bce-seg-active: #34373b;
-            --bce-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
-            --bce-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+            --bce-seg-active: #34373d;
+            --bce-shadow: 0 20px 52px rgba(0, 0, 0, 0.65), 0 4px 14px rgba(0, 0, 0, 0.45);
+            --bce-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
         }
 
+        .bili-cmt-panel ::selection { background: var(--bce-brand-weak); color: var(--bce-text-1); }
+        .bili-cmt-panel input { caret-color: var(--bce-brand); }
         .bili-cmt-panel ::-webkit-scrollbar { width: 6px; height: 6px; }
         .bili-cmt-panel ::-webkit-scrollbar-track { background: transparent; }
         .bili-cmt-panel ::-webkit-scrollbar-thumb { background: var(--bce-line); border-radius: 3px; }
@@ -823,7 +872,7 @@
             justify-content: space-between;
             align-items: center;
             gap: 12px;
-            padding: 14px 16px 14px 20px;
+            padding: 14px 16px;
             border-bottom: 1px solid var(--bce-line-weak);
             cursor: grab;
             flex-shrink: 0;
@@ -831,31 +880,49 @@
             -webkit-user-select: none;
         }
         .bili-cmt-header:active { cursor: grabbing; }
+        .bili-cmt-header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .bili-cmt-brand-mark {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: var(--bce-brand-weak);
+            color: var(--bce-brand);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .bili-cmt-brand-mark svg { width: 18px; height: 18px; display: block; }
 
-        .bili-cmt-title-area { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .bili-cmt-title-area { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
         .bili-cmt-title-area h3 {
             margin: 0;
             font-size: 15px;
             font-weight: 600;
             line-height: 20px;
+            letter-spacing: -0.01em;
             color: var(--bce-text-1);
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
-        /* B 站常见的小标题前缀竖条 */
-        .bili-cmt-title-area h3::before {
-            content: "";
-            width: 3px;
-            height: 14px;
-            border-radius: 2px;
-            background: var(--bce-brand);
+        .bili-cmt-ver {
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 16px;
+            padding: 0 6px;
+            border-radius: 999px;
+            background: var(--bce-fill-2);
+            color: var(--bce-text-3);
+            font-variant-numeric: tabular-nums;
         }
         .bili-cmt-subtitle {
             font-size: 12px;
             line-height: 16px;
             color: var(--bce-text-3);
-            padding-left: 11px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         .bili-cmt-icon-btn {
             flex-shrink: 0;
@@ -863,18 +930,18 @@
             border: none;
             color: var(--bce-text-3);
             cursor: pointer;
-            width: 28px;
-            height: 28px;
+            width: 30px;
+            height: 30px;
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 6px;
-            transition: background-color 0.2s ease, color 0.2s ease;
+            border-radius: 8px;
+            transition: background-color 160ms var(--bce-ease-out), color 160ms var(--bce-ease-out), transform 140ms var(--bce-ease-out);
             outline: none;
             padding: 0;
         }
         .bili-cmt-icon-btn:hover { color: var(--bce-text-1); background: var(--bce-fill-2); }
-        .bili-cmt-icon-btn:active { background: var(--bce-line); }
+        .bili-cmt-icon-btn:active { background: var(--bce-line); transform: scale(0.94); }
         .bili-cmt-icon-btn:focus-visible { outline: 2px solid var(--bce-brand); outline-offset: 1px; }
         .bili-cmt-icon-btn svg { width: 16px; height: 16px; }
 
@@ -886,7 +953,7 @@
             gap: 16px;
             min-height: 0;
             overflow-y: auto;
-            padding: 16px 20px 20px;
+            padding: 14px 18px 18px;
             box-sizing: border-box;
         }
         .bili-cmt-mode-progress .bili-cmt-tabs,
@@ -903,66 +970,107 @@
         }
         .bili-cmt-tab {
             position: relative;
-            padding: 0 0 10px;
+            padding: 2px 2px 10px;
             font-size: 14px;
             font-weight: 500;
             line-height: 20px;
-            color: var(--bce-text-2);
+            color: var(--bce-text-3);
             cursor: pointer;
-            transition: color 0.2s ease;
+            transition: color 160ms var(--bce-ease-out);
             user-select: none;
             -webkit-user-select: none;
         }
-        .bili-cmt-tab:hover { color: var(--bce-brand); }
+        .bili-cmt-tab:hover { color: var(--bce-text-1); }
         .bili-cmt-tab.active { color: var(--bce-text-1); font-weight: 600; }
-        .bili-cmt-tab.active::after {
+        .bili-cmt-tab::after {
             content: "";
             position: absolute;
-            left: 50%;
+            left: 0;
+            right: 0;
             bottom: -1px;
-            transform: translateX(-50%);
-            width: 20px;
             height: 2px;
             border-radius: 2px;
             background: var(--bce-brand);
+            transform: scaleX(0);
+            transition: transform 200ms var(--bce-ease-out);
         }
-        .bili-cmt-tab:focus-visible { outline: 2px solid var(--bce-brand); outline-offset: 2px; border-radius: 2px; }
+        .bili-cmt-tab.active::after { transform: scaleX(1); }
+        .bili-cmt-tab:focus-visible { outline: 2px solid var(--bce-brand); outline-offset: 2px; border-radius: 4px; }
 
-        .bili-cmt-tab-content { display: none; flex-direction: column; gap: 16px; }
+        .bili-cmt-tab-content { display: none; flex-direction: column; gap: 14px; }
         .bili-cmt-tab-content.active { display: flex; }
 
         /* ========== 表单 ========== */
-        .bili-cmt-form-group { display: flex; flex-direction: column; gap: 8px; }
-        .bili-cmt-form-group > label {
-            font-size: 13px;
+        .bili-cmt-form-group { display: flex; flex-direction: column; gap: 6px; }
+        .bili-cmt-label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .bili-cmt-form-group label,
+        .bili-cmt-label-row > label {
+            font-size: 12.5px;
             font-weight: 500;
             line-height: 18px;
             color: var(--bce-text-2);
         }
+        .bili-cmt-hint {
+            font-size: 11.5px;
+            line-height: 16px;
+            color: var(--bce-text-3);
+        }
+        .bili-cmt-quick-fill {
+            background: transparent;
+            border: none;
+            padding: 0;
+            font-size: 12px;
+            font-weight: 500;
+            line-height: 16px;
+            font-family: inherit;
+            color: var(--bce-blue);
+            cursor: pointer;
+            transition: color 150ms var(--bce-ease-out);
+        }
+        .bili-cmt-quick-fill:hover { color: var(--bce-brand-text); }
+        .bili-cmt-quick-fill:focus-visible { outline: 2px solid var(--bce-blue); outline-offset: 2px; border-radius: 2px; }
+        .bili-cmt-quick-fill[hidden] { display: none; }
+
+        .bili-cmt-input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
         .bili-cmt-form-group input[type="text"],
         .bili-cmt-form-group input[type="number"] {
             background: var(--bce-fill-1);
-            border: 1px solid transparent;
-            border-radius: 8px;
+            border: 1px solid var(--bce-line-weak);
+            border-radius: 9px;
             padding: 0 12px;
-            height: 36px;
+            height: 38px;
             font-size: 13px;
+            font-variant-numeric: tabular-nums;
             outline: none;
-            transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            transition: background-color 160ms var(--bce-ease-out), border-color 160ms var(--bce-ease-out), box-shadow 160ms var(--bce-ease-out);
             color: var(--bce-text-1);
             font-family: inherit;
             width: 100%;
             box-sizing: border-box;
         }
+        .bili-cmt-input-wrap.has-clear input[type="text"] { padding-right: 32px; }
+        .bili-cmt-input-wrap.has-unit input[type="number"] { padding-right: 32px; }
         .bili-cmt-form-group input[type="text"]:hover,
-        .bili-cmt-form-group input[type="number"]:hover { background: var(--bce-fill-2); }
+        .bili-cmt-form-group input[type="number"]:hover {
+            background: var(--bce-fill-2);
+            border-color: var(--bce-line);
+        }
         .bili-cmt-form-group input[type="text"]:focus,
         .bili-cmt-form-group input[type="number"]:focus {
             background: var(--bce-surface);
             border-color: var(--bce-brand);
             box-shadow: 0 0 0 3px var(--bce-brand-weak);
         }
-        .bili-cmt-form-group input::placeholder { color: var(--bce-text-3); opacity: 1; }
+        .bili-cmt-form-group input::placeholder { color: var(--bce-text-3); opacity: 0.85; }
         /* 去掉数字输入框的上下箭头，保持与 B 站表单一致 */
         .bili-cmt-form-group input[type="number"]::-webkit-outer-spin-button,
         .bili-cmt-form-group input[type="number"]::-webkit-inner-spin-button {
@@ -970,7 +1078,36 @@
             margin: 0;
         }
         .bili-cmt-form-group input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
-        .bili-cmt-shake { animation: bceShake 0.4s ease; border-color: var(--bce-red) !important; }
+
+        .bili-cmt-input-unit {
+            position: absolute;
+            right: 11px;
+            font-size: 12px;
+            color: var(--bce-text-3);
+            pointer-events: none;
+            user-select: none;
+        }
+        .bili-cmt-input-clear {
+            position: absolute;
+            right: 7px;
+            width: 22px;
+            height: 22px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--bce-text-3);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+            transition: background-color 150ms var(--bce-ease-out), color 150ms var(--bce-ease-out);
+        }
+        .bili-cmt-input-wrap.has-value .bili-cmt-input-clear { display: flex; }
+        .bili-cmt-input-clear:hover { background: var(--bce-fill-2); color: var(--bce-text-1); }
+        .bili-cmt-input-clear svg { width: 12px; height: 12px; }
+
+        .bili-cmt-shake { animation: bceShake 0.4s ease; border-color: var(--bce-red) !important; box-shadow: 0 0 0 3px var(--bce-red-weak) !important; }
         @keyframes bceShake {
             0%, 100% { transform: translateX(0); }
             25% { transform: translateX(-4px); }
@@ -984,7 +1121,7 @@
         .bili-cmt-segmented {
             display: flex;
             background: var(--bce-fill-2);
-            border-radius: 8px;
+            border-radius: 9px;
             padding: 3px;
             gap: 2px;
         }
@@ -997,8 +1134,8 @@
             font-weight: 500;
             line-height: 18px;
             color: var(--bce-text-2);
-            border-radius: 6px;
-            transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+            border-radius: 7px;
+            transition: background-color 160ms var(--bce-ease-out), color 160ms var(--bce-ease-out), box-shadow 160ms var(--bce-ease-out);
             user-select: none;
             -webkit-user-select: none;
             white-space: nowrap;
@@ -1008,64 +1145,98 @@
         .bili-cmt-segment-item span:hover { color: var(--bce-text-1); }
         .bili-cmt-segment-item input:checked + span {
             background: var(--bce-seg-active);
-            color: var(--bce-brand);
+            color: var(--bce-brand-text);
             font-weight: 600;
             box-shadow: var(--bce-shadow-sm);
         }
         .bili-cmt-segment-item input:focus-visible + span { outline: 2px solid var(--bce-brand); outline-offset: -1px; }
 
-        /* ========== 复选框 ========== */
+        /* ========== 开关卡片（原复选框语义保留） ========== */
+        .bili-cmt-switch-card {
+            background: var(--bce-fill-1);
+            border: 1px solid var(--bce-line-weak);
+            border-radius: 10px;
+            padding: 10px 12px;
+            transition: border-color 160ms var(--bce-ease-out), background-color 160ms var(--bce-ease-out);
+        }
+        .bili-cmt-switch-card:hover { border-color: var(--bce-line); }
         .bili-cmt-checkbox-label {
             display: flex;
             align-items: center;
-            gap: 8px;
-            font-size: 13px;
-            font-weight: 500;
-            line-height: 18px;
-            color: var(--bce-text-2);
+            justify-content: space-between;
+            gap: 12px;
             cursor: pointer;
             user-select: none;
             -webkit-user-select: none;
+            position: relative;
         }
-        .bili-cmt-checkbox-label:hover { color: var(--bce-text-1); }
+        .bili-cmt-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .bili-cmt-switch-title { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--bce-text-1); }
+        .bili-cmt-switch-desc { font-size: 11.5px; line-height: 16px; color: var(--bce-text-3); }
         .bili-cmt-checkbox-label input {
-            accent-color: var(--bce-brand);
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+            margin: 0;
+            pointer-events: none;
+        }
+        .bili-cmt-switch-track {
+            position: relative;
+            width: 36px;
+            height: 20px;
+            border-radius: 999px;
+            background: var(--bce-line);
+            flex-shrink: 0;
+            transition: background-color 180ms var(--bce-ease-out);
+        }
+        .bili-cmt-switch-track::after {
+            content: "";
+            position: absolute;
+            top: 2px;
+            left: 2px;
             width: 16px;
             height: 16px;
-            margin: 0;
-            cursor: pointer;
-            flex-shrink: 0;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+            transition: transform 180ms var(--bce-ease-out);
         }
+        .bili-cmt-checkbox-label input:checked + .bili-cmt-switch-track { background: var(--bce-brand); }
+        .bili-cmt-checkbox-label input:checked + .bili-cmt-switch-track::after { transform: translateX(16px); }
+        .bili-cmt-checkbox-label input:focus-visible + .bili-cmt-switch-track { outline: 2px solid var(--bce-brand); outline-offset: 2px; }
 
         /* ========== 按钮 ========== */
         .bili-cmt-btn {
             border: none;
-            border-radius: 8px;
-            height: 40px;
+            border-radius: 10px;
+            height: 42px;
             padding: 0 20px;
             font-size: 14px;
             font-weight: 600;
             line-height: 1;
             font-family: inherit;
             cursor: pointer;
-            transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+            transition: background-color 160ms var(--bce-ease-out), color 160ms var(--bce-ease-out), border-color 160ms var(--bce-ease-out), box-shadow 160ms var(--bce-ease-out), transform 140ms var(--bce-ease-out);
             text-align: center;
             outline: none;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 6px;
+            gap: 7px;
             box-sizing: border-box;
         }
         .bili-cmt-btn:focus-visible { outline: 2px solid var(--bce-blue); outline-offset: 2px; }
-        .bili-cmt-btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+        .bili-cmt-btn:disabled { opacity: 0.55; cursor: not-allowed; pointer-events: none; }
         .bili-cmt-btn.primary {
             background: var(--bce-brand);
             color: #fff;
             width: 100%;
+            margin-top: 2px;
+            box-shadow: var(--bce-brand-shadow);
         }
         .bili-cmt-btn.primary:hover { background: var(--bce-brand-hover); }
-        .bili-cmt-btn.primary:active { background: var(--bce-brand-active); }
+        .bili-cmt-btn.primary:active { background: var(--bce-brand-active); transform: scale(0.985); }
         .bili-cmt-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
         .bili-cmt-btn.danger {
             background: transparent;
@@ -1073,25 +1244,51 @@
             border: 1px solid var(--bce-line);
             width: 100%;
         }
-        .bili-cmt-btn.danger:hover { background: rgba(244, 91, 91, 0.06); border-color: rgba(244, 91, 91, 0.4); }
+        .bili-cmt-btn.danger:hover { background: var(--bce-red-weak); border-color: var(--bce-red); }
+        .bili-cmt-btn.danger:active { transform: scale(0.985); }
         .bili-cmt-btn-text {
-            background: transparent;
-            border: none;
-            color: var(--bce-blue);
-            font-size: 13px;
+            background: var(--bce-fill-1);
+            border: 1px solid var(--bce-line-weak);
+            border-radius: 7px;
+            color: var(--bce-text-2);
+            font-size: 12px;
             font-weight: 500;
             font-family: inherit;
             cursor: pointer;
             outline: none;
-            padding: 4px 0;
-            line-height: 18px;
+            padding: 5px 10px;
+            line-height: 16px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: background-color 150ms var(--bce-ease-out), color 150ms var(--bce-ease-out), border-color 150ms var(--bce-ease-out), transform 140ms var(--bce-ease-out);
         }
-        .bili-cmt-btn-text:hover { color: var(--bce-brand); }
-        .bili-cmt-btn-text:focus-visible { outline: 2px solid var(--bce-blue); outline-offset: 2px; border-radius: 2px; }
+        .bili-cmt-btn-text svg { width: 13px; height: 13px; flex-shrink: 0; }
+        .bili-cmt-btn-text:hover { color: var(--bce-text-1); background: var(--bce-fill-2); border-color: var(--bce-line); }
+        .bili-cmt-btn-text:active { transform: scale(0.97); }
+        .bili-cmt-btn-text:focus-visible { outline: 2px solid var(--bce-blue); outline-offset: 2px; }
 
         /* ========== 进度视图 ========== */
-        .bili-cmt-progress-panel { display: none; flex-direction: column; gap: 16px; }
-        .bili-cmt-progress-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+        .bili-cmt-progress-panel { display: none; flex-direction: column; gap: 14px; }
+        .bili-cmt-progress-card {
+            background: var(--bce-fill-1);
+            border: 1px solid var(--bce-line-weak);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .bili-cmt-progress-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        .bili-cmt-progress-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .bili-cmt-live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--bce-brand);
+            flex-shrink: 0;
+            animation: bcePulse 1.4s ease-in-out infinite;
+        }
         .bili-cmt-progress-header h4 {
             margin: 0;
             font-size: 14px;
@@ -1103,8 +1300,8 @@
             white-space: nowrap;
         }
         #progress-percent {
-            font-size: 24px;
-            font-weight: 600;
+            font-size: 22px;
+            font-weight: 700;
             line-height: 26px;
             color: var(--bce-text-1);
             font-variant-numeric: tabular-nums;
@@ -1112,23 +1309,37 @@
         }
         .bili-cmt-progress-bar-container {
             background: var(--bce-fill-2);
-            height: 6px;
+            height: 8px;
             border-radius: 999px;
             overflow: hidden;
         }
         .bili-cmt-progress-bar-fill {
+            position: relative;
             background: var(--bce-brand);
             height: 100%;
             border-radius: 999px;
             width: 0%;
-            transition: width 0.3s ease;
+            overflow: hidden;
+            transition: width 280ms var(--bce-ease-out);
+        }
+        .bili-cmt-progress-bar-fill::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+            animation: bceProgressSheen 1.8s ease-in-out infinite;
+        }
+        @keyframes bceProgressSheen {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
         }
         /* 分母不可靠时的不确定进度：滑动光条，避免显示错误的百分比 */
         .bili-cmt-progress-bar-fill.indeterminate {
-            width: 32% !important;
+            width: 34% !important;
             background: linear-gradient(90deg, transparent, var(--bce-brand), transparent);
             animation: bce-progress-slide 1.4s ease-in-out infinite;
         }
+        .bili-cmt-progress-bar-fill.indeterminate::after { display: none; }
         @keyframes bce-progress-slide {
             0% { transform: translateX(-110%); }
             100% { transform: translateX(330%); }
@@ -1136,10 +1347,11 @@
         .bili-cmt-stats-summary {
             display: flex;
             align-items: center;
-            gap: 16px;
+            gap: 12px;
             font-size: 12px;
             line-height: 18px;
             color: var(--bce-text-2);
+            flex-wrap: wrap;
         }
         .bili-cmt-badge {
             display: inline-block;
@@ -1147,18 +1359,47 @@
             padding: 1px 8px;
             border-radius: 999px;
             background: var(--bce-brand-weak);
-            color: var(--bce-brand);
+            color: var(--bce-brand-text);
             font-size: 12px;
             font-weight: 600;
             font-variant-numeric: tabular-nums;
             text-align: center;
         }
-        #progress-speed { margin-left: auto; color: var(--bce-text-3); }
+        #progress-speed { margin-left: auto; color: var(--bce-text-3); font-variant-numeric: tabular-nums; }
 
-        .bili-cmt-console {
+        .bili-cmt-console-box {
             background: var(--bce-fill-1);
-            border-radius: 8px;
-            padding: 12px;
+            border: 1px solid var(--bce-line-weak);
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .bili-cmt-console-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 7px 12px;
+            border-bottom: 1px solid var(--bce-line-weak);
+            font-size: 11.5px;
+            font-weight: 500;
+            color: var(--bce-text-3);
+        }
+        .bili-cmt-console-copy {
+            background: transparent;
+            border: none;
+            padding: 2px 6px;
+            border-radius: 5px;
+            color: var(--bce-text-3);
+            font-size: 11.5px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background-color 150ms var(--bce-ease-out), color 150ms var(--bce-ease-out);
+        }
+        .bili-cmt-console-copy:hover { background: var(--bce-fill-2); color: var(--bce-text-1); }
+        .bili-cmt-console {
+            background: transparent;
+            padding: 10px 12px;
             font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
             font-size: 12px;
             line-height: 1.6;
@@ -1166,10 +1407,10 @@
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 2px;
+            gap: 3px;
             text-align: left;
-            min-height: 180px;
-            max-height: 240px;
+            min-height: 168px;
+            max-height: 220px;
             box-sizing: border-box;
             color: var(--bce-text-2);
         }
@@ -1180,7 +1421,7 @@
         .log-line.warn { color: var(--bce-orange); }
 
         /* ========== 数据看板 ========== */
-        .bili-cmt-dashboard { display: none; flex-direction: column; gap: 16px; }
+        .bili-cmt-dashboard { display: none; flex-direction: column; gap: 11px; }
         .dashboard-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
         .dashboard-header h4 {
             margin: 0;
@@ -1190,22 +1431,32 @@
             color: var(--bce-text-1);
         }
         .dash-duration {
-            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12.5px;
             line-height: 18px;
-            color: var(--bce-text-2);
-            padding: 10px 12px;
-            background: var(--bce-fill-1);
-            border-radius: 8px;
+            color: var(--bce-green);
+            padding: 9px 12px;
+            background: var(--bce-green-weak);
+            border-radius: 9px;
+            font-weight: 500;
         }
-        .dash-duration span { color: var(--bce-brand); font-weight: 600; }
+        .dash-duration.is-incomplete {
+            color: var(--bce-orange);
+            background: var(--bce-orange-weak);
+        }
+        .dash-duration svg { width: 15px; height: 15px; flex-shrink: 0; }
+        .dash-duration span { color: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+
         .dashboard-summary-cards { display: flex; gap: 8px; }
         .summary-card {
             flex: 1;
             min-width: 0;
-            background: var(--bce-surface);
-            border: 1px solid var(--bce-line);
-            border-radius: 8px;
-            padding: 12px 8px;
+            background: var(--bce-fill-1);
+            border: 1px solid var(--bce-line-weak);
+            border-radius: 10px;
+            padding: 10px 8px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -1213,27 +1464,33 @@
         }
         .summary-card:first-child { border-color: var(--bce-brand-weak); background: var(--bce-brand-weak); }
         .card-num {
-            font-size: 20px;
-            font-weight: 600;
-            line-height: 24px;
+            font-size: 21px;
+            font-weight: 700;
+            line-height: 25px;
             color: var(--bce-text-1);
             font-variant-numeric: tabular-nums;
             max-width: 100%;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .summary-card:first-child .card-num { color: var(--bce-brand); }
+        .summary-card:first-child .card-num { color: var(--bce-brand-text); }
         .card-label { font-size: 12px; line-height: 16px; color: var(--bce-text-3); }
 
-        .dashboard-charts { display: flex; flex-direction: column; gap: 12px; }
+        .dashboard-charts { display: flex; flex-direction: column; gap: 8px; }
         .chart-section {
             background: var(--bce-surface);
             border: 1px solid var(--bce-line);
-            border-radius: 8px;
-            padding: 12px 14px 14px;
+            border-radius: 10px;
+            padding: 10px 13px;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 8px;
+        }
+        .chart-section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
         }
         .chart-section h5 {
             margin: 0;
@@ -1243,15 +1500,46 @@
             color: var(--bce-text-1);
             text-align: left;
         }
-        .chart-container { display: flex; flex-direction: column; gap: 10px; }
+        .chart-section-note {
+            font-size: 11.5px;
+            color: var(--bce-text-3);
+            font-variant-numeric: tabular-nums;
+        }
+        .chart-container { display: flex; flex-direction: column; gap: 6px; }
         .chart-empty {
             font-size: 12px;
             line-height: 18px;
             color: var(--bce-text-3);
             text-align: center;
-            padding: 14px 0;
+            padding: 12px 0;
         }
-        .chart-bar-row { display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 16px; }
+        .chart-bar-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            line-height: 16px;
+            padding: 2px 4px;
+            margin: 0 -4px;
+            border-radius: 6px;
+            transition: background-color 140ms var(--bce-ease-out);
+        }
+        .chart-bar-row:hover { background: var(--bce-fill-1); }
+        .chart-rank {
+            width: 18px;
+            height: 18px;
+            border-radius: 5px;
+            background: var(--bce-fill-2);
+            color: var(--bce-text-3);
+            font-size: 11px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .chart-rank.top-1 { background: var(--bce-brand-weak); color: var(--bce-brand-text); }
         .chart-bar-label {
             width: 52px;
             flex-shrink: 0;
@@ -1259,12 +1547,13 @@
             overflow: hidden;
             white-space: nowrap;
             text-align: left;
-            color: var(--bce-text-2);
+            color: var(--bce-text-1);
+            font-weight: 500;
         }
         .chart-bar-bg {
             flex-grow: 1;
             background: var(--bce-fill-2);
-            height: 8px;
+            height: 7px;
             border-radius: 999px;
             overflow: hidden;
             position: relative;
@@ -1274,65 +1563,57 @@
             height: 100%;
             border-radius: 999px;
             width: 0%;
-            transition: width 0.5s ease-out;
+            transition: width 420ms var(--bce-ease-out);
         }
+        .chart-bar-row.rank-2 .chart-bar-fill { opacity: 0.85; }
+        .chart-bar-row.rank-3 .chart-bar-fill { opacity: 0.72; }
+        .chart-bar-row.rank-4 .chart-bar-fill { opacity: 0.58; }
+        .chart-bar-row.rank-5 .chart-bar-fill { opacity: 0.46; }
         .chart-bar-val {
-            width: 76px;
+            width: 82px;
             flex-shrink: 0;
             text-align: right;
             color: var(--bce-text-3);
             font-variant-numeric: tabular-nums;
         }
-        .chart-section-row { display: flex; gap: 12px; align-items: stretch; }
-        .chart-section-row .chart-section.half {
-            flex: 1;
-            width: 50%;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-        }
-        /* 半宽卡片高度由最高的那张决定，内容少的（性别）需要垂直居中 */
-        .chart-section-row .chart-section.half .chart-container {
-            flex: 1;
-            justify-content: center;
-        }
 
-        .level-stats-container { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-        .level-row { display: flex; align-items: center; gap: 8px; font-size: 11px; line-height: 14px; }
+        .level-stats-container { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+        .level-row { display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 16px; }
         .level-label {
-            width: 28px;
+            width: 32px;
             flex-shrink: 0;
-            font-size: 10px;
+            font-size: 10.5px;
             font-weight: 600;
-            padding: 1px 0;
-            border-radius: 4px;
+            padding: 2px 0;
+            border-radius: 5px;
             text-align: center;
             color: #fff;
-            font-family: Helvetica, Arial, sans-serif;
+            font-family: ${BCE_FONT};
+            letter-spacing: 0.02em;
         }
-        .level-label.lv1 { background: #c9ccd0; }
-        .level-label.lv2 { background: #8fd9ae; }
-        .level-label.lv3 { background: #5cc4ef; }
-        .level-label.lv4 { background: #ffab4d; }
-        .level-label.lv5 { background: #ff8a5c; }
+        .level-label.lv1 { background: #adb2b9; }
+        .level-label.lv2 { background: #56c288; }
+        .level-label.lv3 { background: #3bb4e8; }
+        .level-label.lv4 { background: #f59b38; }
+        .level-label.lv5 { background: #ff7a4d; }
         .level-label.lv6 { background: #fb7299; }
         .level-bar-bg {
             flex-grow: 1;
             background: var(--bce-fill-2);
-            height: 6px;
+            height: 7px;
             border-radius: 999px;
             overflow: hidden;
             min-width: 0;
         }
-        .level-bar-fill { height: 100%; border-radius: 999px; transition: width 0.5s ease-out; }
-        .level-bar-fill.lv1 { background: #c9ccd0; }
-        .level-bar-fill.lv2 { background: #8fd9ae; }
-        .level-bar-fill.lv3 { background: #5cc4ef; }
-        .level-bar-fill.lv4 { background: #ffab4d; }
-        .level-bar-fill.lv5 { background: #ff8a5c; }
+        .level-bar-fill { height: 100%; border-radius: 999px; transition: width 420ms var(--bce-ease-out); }
+        .level-bar-fill.lv1 { background: #adb2b9; }
+        .level-bar-fill.lv2 { background: #56c288; }
+        .level-bar-fill.lv3 { background: #3bb4e8; }
+        .level-bar-fill.lv4 { background: #f59b38; }
+        .level-bar-fill.lv5 { background: #ff7a4d; }
         .level-bar-fill.lv6 { background: #fb7299; }
         .level-val {
-            width: 62px;
+            width: 82px;
             flex-shrink: 0;
             text-align: right;
             color: var(--bce-text-3);
@@ -1340,40 +1621,58 @@
             white-space: nowrap;
         }
 
+        .gender-ratio-bar {
+            display: flex;
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            overflow: hidden;
+            gap: 2px;
+            background: var(--bce-fill-2);
+        }
+        .gender-ratio-seg { height: 100%; min-width: 0; transition: width 420ms var(--bce-ease-out); }
+        .gender-ratio-seg.male { background: #00aeec; }
+        .gender-ratio-seg.female { background: #fb7299; }
+        .gender-ratio-seg.secret { background: #9499a0; }
+
         .gender-stats-container {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
             width: 100%;
         }
         .gender-item {
             flex: 1;
             min-width: 0;
             display: flex;
-            flex-direction: column;
             align-items: center;
-            gap: 2px;
-            font-size: 11px;
-            line-height: 14px;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: var(--bce-fill-1);
+            font-size: 12px;
+            line-height: 16px;
         }
         .g-icon {
-            width: 30px;
-            height: 30px;
+            width: 28px;
+            height: 28px;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-bottom: 2px;
+            flex-shrink: 0;
         }
-        .gender-item.male .g-icon { background: rgba(0, 174, 236, 0.1); color: var(--bce-blue); }
-        .gender-item.female .g-icon { background: var(--bce-brand-weak); color: var(--bce-brand); }
+        .gender-item.male .g-icon { background: rgba(0, 174, 236, 0.12); color: var(--bce-blue); }
+        .gender-item.female .g-icon { background: var(--bce-brand-weak); color: var(--bce-brand-text); }
         .gender-item.secret .g-icon { background: var(--bce-fill-2); color: var(--bce-text-3); }
-        .gender-item .g-svg { stroke: currentColor; display: block; width: 16px; height: 16px; }
-        .gender-item .g-label { color: var(--bce-text-3); }
+        .gender-item .g-svg { stroke: currentColor; display: block; width: 15px; height: 15px; }
+        .gender-item .g-meta { display: flex; flex-direction: column; min-width: 0; }
+        .gender-item .g-pct-row { display: flex; align-items: baseline; gap: 4px; }
+        .gender-item .g-label { color: var(--bce-text-2); font-weight: 500; font-size: 11.5px; }
         .gender-item .g-pct {
             font-size: 14px;
-            font-weight: 600;
+            font-weight: 700;
             line-height: 18px;
             color: var(--bce-text-1);
             font-variant-numeric: tabular-nums;
@@ -1386,8 +1685,16 @@
             .bili-cmt-panel,
             .bili-cmt-toast,
             .bili-cmt-progress-bar-fill,
+            .bili-cmt-progress-bar-fill::after,
+            .bili-cmt-live-dot,
+            .bili-cmt-entry.is-exporting::after,
+            .bili-cmt-entry-space.is-exporting::after,
+            .bili-cmt-tab::after,
+            .bili-cmt-switch-track,
+            .bili-cmt-switch-track::after,
             .chart-bar-fill,
-            .level-bar-fill { transition: none !important; animation: none !important; }
+            .level-bar-fill,
+            .gender-ratio-seg { transition: none !important; animation: none !important; }
             .bili-cmt-progress-bar-fill.indeterminate { width: 100% !important; opacity: 0.5; }
         }
     `;
@@ -2101,6 +2408,11 @@
         }
     }
 
+    const CHECK_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="8.5 12.5 11 15 15.5 9.5"></polyline></svg>';
+    const WARN_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="12.5"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+    const BACK_ARROW_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+    const CLEAR_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"></path></svg>';
+
     function displayStats(comments, stats, filename, incomplete = false) {
         currentExportedComments = comments;
         currentFilename = filename;
@@ -2122,9 +2434,10 @@
         const durationRow = document.getElementById('dash-duration-row');
         if (durationRow && exportStartTime > 0) {
             const elapsed = Date.now() - exportStartTime;
-            const prefix = incomplete ? '已中断，' : '';
-            durationRow.innerHTML = `${prefix}耗时 <span>${formatDuration(elapsed)}</span> · 共 ${total} 条评论`;
-            durationRow.style.display = 'block';
+            const prefix = incomplete ? '已中断，' : '已完成，';
+            durationRow.classList.toggle('is-incomplete', incomplete);
+            durationRow.innerHTML = `${incomplete ? WARN_ICON_SVG : CHECK_ICON_SVG}<span>${prefix}耗时 ${formatDuration(elapsed)} · 共 ${total} 条评论</span>`;
+            durationRow.style.display = 'flex';
         }
 
         // Desktop notification
@@ -2146,19 +2459,38 @@
         if (topIps.length === 0) {
             ipContainer.innerHTML = '<div class="chart-empty">暂无 IP 属地数据<br>（需登录 B 站后才会返回该字段）</div>';
         } else {
-            topIps.forEach(item => {
-                const pct = Math.round((item.count / total) * 100);
-                const fillPct = Math.round((item.count / maxCount) * 100);
+            topIps.forEach((item, idx) => {
+                const rank = idx + 1;
+                const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
+                const fillPct = maxCount > 0 ? Math.round((item.count / maxCount) * 100) : 0;
 
                 const row = document.createElement('div');
-                row.className = 'chart-bar-row';
-                row.innerHTML = `
-                    <div class="chart-bar-label" title="${item.loc}">${item.loc}</div>
-                    <div class="chart-bar-bg">
-                        <div class="chart-bar-fill" style="width: ${fillPct}%"></div>
-                    </div>
-                    <div class="chart-bar-val">${item.count}次 (${pct}%)</div>
-                `;
+                row.className = `chart-bar-row rank-${rank}`;
+
+                const rankEl = document.createElement('span');
+                rankEl.className = `chart-rank${rank === 1 ? ' top-1' : ''}`;
+                rankEl.textContent = String(rank);
+
+                const labelEl = document.createElement('div');
+                labelEl.className = 'chart-bar-label';
+                labelEl.title = item.loc;
+                labelEl.textContent = item.loc;
+
+                const barBg = document.createElement('div');
+                barBg.className = 'chart-bar-bg';
+                const barFill = document.createElement('div');
+                barFill.className = 'chart-bar-fill';
+                barFill.style.width = `${fillPct}%`;
+                barBg.appendChild(barFill);
+
+                const valEl = document.createElement('div');
+                valEl.className = 'chart-bar-val';
+                valEl.textContent = `${item.count}次 (${pct}%)`;
+
+                row.appendChild(rankEl);
+                row.appendChild(labelEl);
+                row.appendChild(barBg);
+                row.appendChild(valEl);
                 ipContainer.appendChild(row);
             });
         }
@@ -2200,16 +2532,28 @@
         const mPct = total > 0 ? Math.round((m / total) * 100) : 0;
         const fPct = total > 0 ? Math.round((f / total) * 100) : 0;
         const sPct = total > 0 ? Math.round((s / total) * 100) : 0;
+        const mSeg = total > 0 ? ((m / total) * 100).toFixed(2) : '0';
+        const fSeg = total > 0 ? ((f / total) * 100).toFixed(2) : '0';
+        const sSeg = total > 0 ? ((s / total) * 100).toFixed(2) : '0';
 
         const genderIcon = (kind, svg) => `
                 <div class="gender-item ${kind}">
                     <span class="g-icon">${svg}</span>
-                    <span class="g-label">${kind === 'male' ? '男' : kind === 'female' ? '女' : '保密'}</span>
-                    <span class="g-pct">${kind === 'male' ? mPct : kind === 'female' ? fPct : sPct}%</span>
-                    <span class="g-count">${kind === 'male' ? m : kind === 'female' ? f : s}</span>
+                    <div class="g-meta">
+                        <div class="g-pct-row">
+                            <span class="g-label">${kind === 'male' ? '男' : kind === 'female' ? '女' : '保密'}</span>
+                            <span class="g-pct">${kind === 'male' ? mPct : kind === 'female' ? fPct : sPct}%</span>
+                        </div>
+                        <span class="g-count">${kind === 'male' ? m : kind === 'female' ? f : s} 条</span>
+                    </div>
                 </div>`;
 
         sexContainer.innerHTML = `
+            <div class="gender-ratio-bar" aria-hidden="true">
+                <div class="gender-ratio-seg male" style="width: ${mSeg}%"></div>
+                <div class="gender-ratio-seg female" style="width: ${fSeg}%"></div>
+                <div class="gender-ratio-seg secret" style="width: ${sSeg}%"></div>
+            </div>
             <div class="gender-stats-container">
                 ${genderIcon('male', '<svg class="g-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="5"></circle><line x1="19" y1="5" x2="13.6" y2="10.4"></line><polyline points="14 5 19 5 19 10"></polyline></svg>')}
                 ${genderIcon('female', '<svg class="g-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"></circle><line x1="12" y1="14" x2="12" y2="21"></line><line x1="9" y1="18" x2="15" y2="18"></line></svg>')}
@@ -2221,7 +2565,7 @@
     // ==========================================
     // 10. UI Generation & Control
     // ==========================================
-    const SCRIPT_VERSION = '0.5.3';
+    const SCRIPT_VERSION = '0.5.4';
     const ENTRY_BTN_ID = 'bili-cmt-entry';
     const SETTINGS_KEY = 'biliCmtExporter.settings.v1';
 
@@ -2260,10 +2604,46 @@
         while (box.children.length > 4) {
             box.removeChild(box.firstChild);
         }
-        setTimeout(() => {
+        let dismissed = false;
+        const dismiss = () => {
+            if (dismissed) return;
+            dismissed = true;
             el.classList.add('out');
-            setTimeout(() => el.remove(), 240);
-        }, duration);
+            setTimeout(() => el.remove(), 220);
+        };
+        el.addEventListener('click', dismiss);
+        setTimeout(dismiss, duration);
+    }
+
+    function setEntryExporting(active) {
+        const btn = document.getElementById(ENTRY_BTN_ID);
+        if (!btn) return;
+        btn.classList.toggle('is-exporting', !!active);
+        const label = btn.querySelector('span');
+        if (label) label.textContent = active ? '导出中…' : '导出评论';
+    }
+
+    function syncInputActions() {
+        const ctx = getPageContext();
+        const bvidEl = document.getElementById('video-bvid');
+        const midEl = document.getElementById('up-mid');
+
+        const pairs = [
+            { input: bvidEl, current: ctx.bvid, quickId: 'bili-cmt-fill-bvid' },
+            { input: midEl, current: ctx.mid, quickId: 'bili-cmt-fill-mid' }
+        ];
+        pairs.forEach(({ input, current, quickId }) => {
+            if (!input) return;
+            const wrap = input.closest ? input.closest('.bili-cmt-input-wrap') : null;
+            if (wrap && wrap.classList) {
+                wrap.classList.toggle('has-value', Boolean(input.value && input.value.trim()));
+            }
+            const quickBtn = document.getElementById(quickId);
+            if (quickBtn) {
+                const showQuick = Boolean(current && input.value.trim() !== current);
+                quickBtn.hidden = !showQuick;
+            }
+        });
     }
 
     function flagInvalid(inputEl, message) {
@@ -2384,6 +2764,11 @@
         if (subEl) subEl.innerText = '0';
         const logBox = document.getElementById('console-log');
         if (logBox) logBox.innerHTML = '';
+        const cancelBtn = document.getElementById('progress-cancel-btn');
+        if (cancelBtn) {
+            cancelBtn.disabled = false;
+            cancelBtn.innerText = '取消导出';
+        }
         logBuffer = [];
         lastProgressUpdate = 0;
         log('准备就绪，开始导出...', 'info');
@@ -2397,6 +2782,7 @@
             syncDarkTheme();
             restoreSettings();
             handleUrlChange();
+            syncInputActions();
             if (isExporting) setView('progress');
         }
         panel.classList.toggle('bili-cmt-open', willOpen);
@@ -2406,7 +2792,9 @@
         const tabs = document.querySelectorAll('.bili-cmt-tab');
         const contents = document.querySelectorAll('.bili-cmt-tab-content');
         tabs.forEach(t => {
-            t.classList.toggle('active', t.getAttribute('data-tab') === tabName);
+            const active = t.getAttribute('data-tab') === tabName;
+            t.classList.toggle('active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
         });
         contents.forEach(c => {
             c.classList.toggle('active', c.getAttribute('id') === 'tab-' + tabName);
@@ -2458,11 +2846,15 @@
         return btn;
     }
 
-    // ---------- 入口注入（不能打断 B 站 Vue 的渲染） ----------
-    // 往 B 站 Vue 管理的容器里插节点是有风险的：如果赶上 hydration 或组件卸载，
-    // Vue 会按自己的 vnode 树去 insertBefore / removeChild，撞到它不认识的节点就抛错，
-    // 整棵组件树中断渲染 —— 表现就是顶栏整块空白、评论区不加载。
-    // 所以两条规矩：① 等宿主容器稳定了再插；② 路由切换前先把自己的节点摘掉。
+    // ---------- 入口注入（不能打断 B 站 Vue 的渲染与 SSR 水合） ----------
+    // B 站视频页是 Vue 2 SSR：初始 HTML 里就已经有 #app[data-server-rendered="true"]
+    // 以及带 4 个子项的 .video-toolbar-left-main，而主包 video.*.js 要等播放器初始化
+    // 或 2.5s 兜底定时器后才动态加载并执行 $mount('#app')，常常晚于 window.load。
+    // 若在 Vue 2 完成水合前就往工具栏里 appendChild，VideoToolbar 会因多出子节点而
+    // hydration bailout 并移除旧的 #arc_toolbar_report，导致父级 .left-container
+    // 遍历子节点时 nextSibling 断链、整棵 #app 回退重建，触发 MainHeaderV3 挂载两次、
+    // BiliHeader(Vue 3) 重复 mount 同一个 #biliMainHeader 抛错崩溃 —— 表现就是顶栏 64px 空白。
+    // 所以三条规矩：① 确认 SSR 水合完成后才开始观察宿主；② 等宿主稳定再插；③ 路由切换前摘掉。
     const ENTRY_STABLE_MS = 800;      // 宿主容器连续安静这么久，才认为这一轮渲染结束
     const ENTRY_MAX_WAIT_MS = 4000;   // 兜底：等太久就不再看安静与否，避免活跃页面永远注入不了
     const ENTRY_WATCHDOG_FAST_MS = 400;    // 看门狗：刚进页面时高频补枪
@@ -2538,17 +2930,54 @@
         if (target.parentNode) target.parentNode.removeChild(target);
     }
 
+    /**
+     * 判断宿主容器是否仍处于 SSR 未水合状态。
+     * 硬门禁：只要仍未水合，就不允许开始稳定期计时，也不受 ENTRY_MAX_WAIT_MS 兜底跳过。
+     */
+    function isHostHydrating(host) {
+        if (!host) return true;
+        // 1) 宿主或其任意祖先仍带有 Vue 2 SSR 标记 -> 明确尚未水合
+        let node = host;
+        while (node) {
+            if (typeof node.getAttribute === 'function' && node.getAttribute('data-server-rendered') !== null) {
+                return true;
+            }
+            node = node.parentNode;
+        }
+        const app = document.getElementById('app');
+        if (app && typeof app.getAttribute === 'function' && app.getAttribute('data-server-rendered') !== null) {
+            return true;
+        }
+        // 2) B 站视频页通过 __INITIAL_STATE__.insertScripts 延迟拉取主包，
+        //    即便未来切到 Vue 3 SSR（无 data-server-rendered），也需等 Vue 实例挂上后再注入
+        const state = window.__INITIAL_STATE__;
+        const isDeferredSsr = !!(state && Array.isArray(state.insertScripts) && state.insertScripts.length > 0);
+        if (isDeferredSsr && app) {
+            if (app.__vue__ || app.__vue_app__) return false;
+            node = host;
+            while (node) {
+                if (node.__vue__ || node.__vue_app__ || node.__vueParentComponent) return false;
+                node = node.parentNode;
+            }
+            return true;
+        }
+        return false;
+    }
+
     function entryInjectAllowed() {
         // 1) 页面没 load 完，一律不碰 B 站 DOM
         if (pageLoadStamp < 0) return false;
         const loadedAgo = pageLoadStamp === 0 ? Infinity : Date.now() - pageLoadStamp;
         if (loadedAgo < 1200) return false;
 
-        // 2) 宿主容器出现后要稳定一段时间，说明 Vue 已经把这一轮渲染走完
+        // 2) 宿主必须有效、已连在文档上、已完成 SSR 水合且非空（这些条件绝不能被超时兜底跳过）
+        if (!observedHost || !observedHost.isConnected) return false;
+        if (isHostHydrating(observedHost)) return false;
+        if (observedHost.childElementCount === 0) return false;
+
+        // 3) 宿主容器在水合完成后要稳定一段时间，说明 Vue 已经把这一轮渲染走完
         if (!hostSeenAt) return false;
         if (Date.now() - hostSeenAt > ENTRY_MAX_WAIT_MS) return true;
-        // 宿主自己还是空的，说明 Vue 还没往里渲染东西，这时候插进去最容易撞车
-        if (observedHost && observedHost.childElementCount === 0) return false;
         return (Date.now() - hostQuietAt) >= ENTRY_STABLE_MS;
     }
 
@@ -2563,6 +2992,12 @@
         }
         if (!found.host.isConnected) {
             // 宿主已经被 Vue 整个换掉，等下一次找到新的容器
+            resetEntryState();
+            return false;
+        }
+        if (pageLoadStamp < 0 || isHostHydrating(found.host)) {
+            // 页面尚未 load 或 SSR 尚未水合：不把未水合的静态节点算进稳定期，
+            // 避免水合刚结束就立刻放行，更避免水合前提前注入打断 Vue 水合
             resetEntryState();
             return false;
         }
@@ -2650,24 +3085,33 @@
         panel.setAttribute('aria-label', 'B站评论区导出工具');
         panel.innerHTML = `
             <div class="bili-cmt-header">
-                <div class="bili-cmt-title-area">
-                    <h3>评论区导出</h3>
-                    <span class="bili-cmt-subtitle">v${SCRIPT_VERSION} · 评论数据导出</span>
+                <div class="bili-cmt-header-left">
+                    <div class="bili-cmt-brand-mark">${ENTRY_ICON_SVG}</div>
+                    <div class="bili-cmt-title-area">
+                        <h3>评论区导出 <span class="bili-cmt-ver">v${SCRIPT_VERSION}</span></h3>
+                        <span class="bili-cmt-subtitle">单视频抓取 · UP 主批量导出</span>
+                    </div>
                 </div>
-                <button id="bili-cmt-close-btn" class="bili-cmt-icon-btn" aria-label="关闭面板">
+                <button id="bili-cmt-close-btn" class="bili-cmt-icon-btn" aria-label="关闭面板" title="关闭面板 (Esc)">
                     ${CLOSE_ICON_SVG}
                 </button>
             </div>
             <div class="bili-cmt-body" id="bili-cmt-body">
-                <div class="bili-cmt-tabs">
-                    <div class="bili-cmt-tab active" data-tab="video">视频导出</div>
-                    <div class="bili-cmt-tab" data-tab="up">UP主批量</div>
+                <div class="bili-cmt-tabs" role="tablist" aria-label="导出模式">
+                    <div class="bili-cmt-tab active" role="tab" tabindex="0" aria-selected="true" data-tab="video">视频导出</div>
+                    <div class="bili-cmt-tab" role="tab" tabindex="0" aria-selected="false" data-tab="up">UP主批量</div>
                 </div>
 
                 <div class="bili-cmt-tab-content active" id="tab-video">
                     <div class="bili-cmt-form-group">
-                        <label>视频 BV 号 / 链接</label>
-                        <input type="text" id="video-bvid" placeholder="例如: BV1VJ4m1jk34K 或粘贴视频链接" />
+                        <div class="bili-cmt-label-row">
+                            <label for="video-bvid">视频 BV 号 / 链接</label>
+                            <button type="button" id="bili-cmt-fill-bvid" class="bili-cmt-quick-fill" hidden>填入当前视频</button>
+                        </div>
+                        <div class="bili-cmt-input-wrap has-clear">
+                            <input type="text" id="video-bvid" placeholder="例如: BV1VJ4m1jk34K 或粘贴视频链接" />
+                            <button type="button" class="bili-cmt-input-clear" data-clear-for="video-bvid" aria-label="清空输入" title="清空">${CLEAR_ICON_SVG}</button>
+                        </div>
                     </div>
                     <div class="bili-cmt-form-group">
                         <label>排序方式</label>
@@ -2682,20 +3126,33 @@
                             </label>
                         </div>
                     </div>
-                    <div class="bili-cmt-form-group">
-                        <label class="bili-cmt-checkbox-label">
+                    <div class="bili-cmt-switch-card">
+                        <label class="bili-cmt-checkbox-label" for="video-subcomments">
+                            <div class="bili-cmt-switch-text">
+                                <span class="bili-cmt-switch-title">包含楼中楼子评论</span>
+                                <span class="bili-cmt-switch-desc">同时抓取每条主评论下的二级回复</span>
+                            </div>
                             <input type="checkbox" id="video-subcomments" checked />
-                            <span>包含楼中楼子评论</span>
+                            <span class="bili-cmt-switch-track" aria-hidden="true"></span>
                         </label>
                     </div>
                     <div class="bili-cmt-form-row">
                         <div class="bili-cmt-form-group half">
-                            <label>主评论限制数量</label>
-                            <input type="number" id="video-limit" placeholder="不限" min="1" />
+                            <label for="video-limit">主评论限制</label>
+                            <div class="bili-cmt-input-wrap has-unit">
+                                <input type="number" id="video-limit" placeholder="不限" min="1" />
+                                <span class="bili-cmt-input-unit">条</span>
+                            </div>
                         </div>
                         <div class="bili-cmt-form-group half">
-                            <label>请求间隔 (毫秒)</label>
-                            <input type="number" id="video-delay" value="500" min="100" />
+                            <div class="bili-cmt-label-row">
+                                <label for="video-delay">请求间隔</label>
+                                <span class="bili-cmt-hint">建议 ≥500</span>
+                            </div>
+                            <div class="bili-cmt-input-wrap has-unit">
+                                <input type="number" id="video-delay" value="500" min="100" />
+                                <span class="bili-cmt-input-unit">ms</span>
+                            </div>
                         </div>
                     </div>
                     <button id="video-start-btn" class="bili-cmt-btn primary">${DOWNLOAD_ICON_SVG}<span>开始导出</span></button>
@@ -2703,8 +3160,14 @@
 
                 <div class="bili-cmt-tab-content" id="tab-up">
                     <div class="bili-cmt-form-group">
-                        <label>UP主 Mid / 主页链接</label>
-                        <input type="text" id="up-mid" placeholder="例如: 123344555 或主页链接" />
+                        <div class="bili-cmt-label-row">
+                            <label for="up-mid">UP主 Mid / 主页链接</label>
+                            <button type="button" id="bili-cmt-fill-mid" class="bili-cmt-quick-fill" hidden>填入当前 UP 主</button>
+                        </div>
+                        <div class="bili-cmt-input-wrap has-clear">
+                            <input type="text" id="up-mid" placeholder="例如: 123344555 或主页链接" />
+                            <button type="button" class="bili-cmt-input-clear" data-clear-for="up-mid" aria-label="清空输入" title="清空">${CLEAR_ICON_SVG}</button>
+                        </div>
                     </div>
                     <div class="bili-cmt-form-group">
                         <label>视频排序方式</label>
@@ -2725,48 +3188,81 @@
                     </div>
                     <div class="bili-cmt-form-row">
                         <div class="bili-cmt-form-group half">
-                            <label>爬取视频页数 (30条/页)</label>
-                            <input type="number" id="up-pages" value="3" min="1" />
+                            <div class="bili-cmt-label-row">
+                                <label for="up-pages">爬取页数</label>
+                                <span class="bili-cmt-hint">30 条/页</span>
+                            </div>
+                            <div class="bili-cmt-input-wrap has-unit">
+                                <input type="number" id="up-pages" value="3" min="1" />
+                                <span class="bili-cmt-input-unit">页</span>
+                            </div>
                         </div>
                         <div class="bili-cmt-form-group half">
-                            <label>跳过前几页</label>
-                            <input type="number" id="up-skip" value="0" min="0" />
+                            <label for="up-skip">跳过前几页</label>
+                            <div class="bili-cmt-input-wrap has-unit">
+                                <input type="number" id="up-skip" value="0" min="0" />
+                                <span class="bili-cmt-input-unit">页</span>
+                            </div>
                         </div>
                     </div>
-                    <div class="bili-cmt-form-group">
-                        <label class="bili-cmt-checkbox-label">
+                    <div class="bili-cmt-switch-card">
+                        <label class="bili-cmt-checkbox-label" for="up-subcomments">
+                            <div class="bili-cmt-switch-text">
+                                <span class="bili-cmt-switch-title">包含楼中楼子评论</span>
+                                <span class="bili-cmt-switch-desc">同时抓取每部视频下的二级回复</span>
+                            </div>
                             <input type="checkbox" id="up-subcomments" checked />
-                            <span>包含楼中楼子评论</span>
+                            <span class="bili-cmt-switch-track" aria-hidden="true"></span>
                         </label>
                     </div>
                     <div class="bili-cmt-form-row">
                         <div class="bili-cmt-form-group half">
-                            <label>单视频主评论限制</label>
-                            <input type="number" id="up-video-limit" placeholder="不限" min="1" />
+                            <label for="up-video-limit">单视频主评论限制</label>
+                            <div class="bili-cmt-input-wrap has-unit">
+                                <input type="number" id="up-video-limit" placeholder="不限" min="1" />
+                                <span class="bili-cmt-input-unit">条</span>
+                            </div>
                         </div>
                         <div class="bili-cmt-form-group half">
-                            <label>请求间隔 (毫秒)</label>
-                            <input type="number" id="up-delay" value="500" min="100" />
+                            <div class="bili-cmt-label-row">
+                                <label for="up-delay">请求间隔</label>
+                                <span class="bili-cmt-hint">建议 ≥500</span>
+                            </div>
+                            <div class="bili-cmt-input-wrap has-unit">
+                                <input type="number" id="up-delay" value="500" min="100" />
+                                <span class="bili-cmt-input-unit">ms</span>
+                            </div>
                         </div>
                     </div>
                     <button id="up-start-btn" class="bili-cmt-btn primary">${DOWNLOAD_ICON_SVG}<span>开始批量导出</span></button>
                 </div>
 
                 <div id="bili-cmt-progress-panel" class="bili-cmt-progress-panel">
-                    <div class="bili-cmt-progress-header">
-                        <h4 id="progress-title">正在准备导出...</h4>
-                        <span id="progress-percent">0%</span>
+                    <div class="bili-cmt-progress-card">
+                        <div class="bili-cmt-progress-header">
+                            <div class="bili-cmt-progress-title-wrap">
+                                <span class="bili-cmt-live-dot" aria-hidden="true"></span>
+                                <h4 id="progress-title">正在准备导出...</h4>
+                            </div>
+                            <span id="progress-percent">0%</span>
+                        </div>
+                        <div class="bili-cmt-progress-bar-container">
+                            <div id="progress-bar-fill" class="bili-cmt-progress-bar-fill" style="width: 0%;"></div>
+                        </div>
+                        <div class="bili-cmt-stats-summary">
+                            <div>主评论 <span id="stats-main" class="bili-cmt-badge">0</span></div>
+                            <div>子评论 <span id="stats-sub" class="bili-cmt-badge">0</span></div>
+                            <div id="progress-speed">已抓取 0 条</div>
+                        </div>
                     </div>
-                    <div class="bili-cmt-progress-bar-container">
-                        <div id="progress-bar-fill" class="bili-cmt-progress-bar-fill" style="width: 0%;"></div>
-                    </div>
-                    <div class="bili-cmt-stats-summary">
-                        <div>主评论: <span id="stats-main" class="bili-cmt-badge">0</span></div>
-                        <div>子评论: <span id="stats-sub" class="bili-cmt-badge">0</span></div>
-                        <div id="progress-speed">进度: 0 / 0</div>
-                    </div>
-                    <div id="console-log" class="bili-cmt-console">
-                        <div class="log-line info">等待开始导出…</div>
+                    <div class="bili-cmt-console-box">
+                        <div class="bili-cmt-console-bar">
+                            <span>运行日志</span>
+                            <button type="button" id="bili-cmt-copy-log-btn" class="bili-cmt-console-copy">复制日志</button>
+                        </div>
+                        <div id="console-log" class="bili-cmt-console">
+                            <div class="log-line info">等待开始导出…</div>
+                        </div>
                     </div>
                     <button id="progress-cancel-btn" class="bili-cmt-btn danger">取消导出</button>
                 </div>
@@ -2774,7 +3270,7 @@
                 <div id="bili-cmt-dashboard" class="bili-cmt-dashboard">
                     <div class="dashboard-header">
                         <h4 id="dash-title">导出完成 · 数据统计</h4>
-                        <button id="dashboard-back-btn" class="bili-cmt-btn-text">返回设置</button>
+                        <button id="dashboard-back-btn" class="bili-cmt-btn-text">${BACK_ARROW_SVG}<span>返回设置</span></button>
                     </div>
                     <div id="dash-duration-row" class="dash-duration" style="display:none;"></div>
                     <div class="dashboard-summary-cards">
@@ -2793,18 +3289,24 @@
                     </div>
                     <div class="dashboard-charts">
                         <div class="chart-section">
-                            <h5>IP 属地分布 (Top 5)</h5>
+                            <div class="chart-section-head">
+                                <h5>IP 属地分布</h5>
+                                <span class="chart-section-note">Top 5</span>
+                            </div>
                             <div id="chart-ip" class="chart-container"></div>
                         </div>
-                        <div class="chart-section-row">
-                            <div class="chart-section half">
+                        <div class="chart-section">
+                            <div class="chart-section-head">
                                 <h5>用户等级分布</h5>
-                                <div id="chart-level" class="chart-container"></div>
+                                <span class="chart-section-note">LV1 – LV6</span>
                             </div>
-                            <div class="chart-section half">
+                            <div id="chart-level" class="chart-container"></div>
+                        </div>
+                        <div class="chart-section">
+                            <div class="chart-section-head">
                                 <h5>性别比例</h5>
-                                <div id="chart-sex" class="chart-container"></div>
                             </div>
+                            <div id="chart-sex" class="chart-container"></div>
                         </div>
                     </div>
                     <div class="dashboard-footer">
@@ -2820,15 +3322,56 @@
         // ---------- 事件绑定 ----------
         document.getElementById('bili-cmt-close-btn').addEventListener('click', () => togglePanel(false));
 
-        document.querySelectorAll('.bili-cmt-tab').forEach(tab => {
+        const tabList = Array.from(document.querySelectorAll('.bili-cmt-tab'));
+        tabList.forEach((tab, idx) => {
             tab.addEventListener('click', () => {
                 if (isExporting) return;
                 switchTab(tab.getAttribute('data-tab'));
             });
+            tab.addEventListener('keydown', (e) => {
+                if (isExporting) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    switchTab(tab.getAttribute('data-tab'));
+                } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabList.length) % tabList.length;
+                    const nextTab = tabList[nextIdx];
+                    if (nextTab) {
+                        switchTab(nextTab.getAttribute('data-tab'));
+                        nextTab.focus();
+                    }
+                }
+            });
         });
 
-        document.getElementById('progress-cancel-btn').addEventListener('click', () => {
+        const copyLogBtn = document.getElementById('bili-cmt-copy-log-btn');
+        if (copyLogBtn) {
+            copyLogBtn.addEventListener('click', async () => {
+                const consoleEl = document.getElementById('console-log');
+                const text = consoleEl ? (consoleEl.innerText || consoleEl.textContent || '').trim() : '';
+                if (!text) {
+                    toast('暂无可复制的日志', 'info');
+                    return;
+                }
+                try {
+                    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(text);
+                        toast('已复制运行日志到剪贴板', 'success');
+                    } else {
+                        toast('当前环境不支持剪贴板写入', 'error');
+                    }
+                } catch (err) {
+                    toast('复制失败：' + (err.message || '权限被拒绝'), 'error');
+                }
+            });
+        }
+
+        const cancelBtn = document.getElementById('progress-cancel-btn');
+        cancelBtn.addEventListener('click', () => {
             shouldCancel = true;
+            cancelBtn.disabled = true;
+            cancelBtn.innerText = '正在取消...';
             // 同时中断在途请求：否则最长要等一个 15s 超时的请求才能停下
             if (exportController) exportController.abort();
             log('正在取消导出，已中断在途请求...', 'warn');
@@ -2874,11 +3417,50 @@
 
         const bvidInput = document.getElementById('video-bvid');
         const midInput = document.getElementById('up-mid');
-        bvidInput.addEventListener('input', () => { bvidTouched = true; });
-        midInput.addEventListener('input', () => { midTouched = true; });
+        bvidInput.addEventListener('input', () => { bvidTouched = true; syncInputActions(); });
+        midInput.addEventListener('input', () => { midTouched = true; syncInputActions(); });
         bvidInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') document.getElementById('video-start-btn').click();
         });
+        midInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') document.getElementById('up-start-btn').click();
+        });
+
+        document.querySelectorAll('.bili-cmt-input-clear').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetId = btn.getAttribute('data-clear-for');
+                const target = document.getElementById(targetId);
+                if (!target) return;
+                target.value = '';
+                if (targetId === 'video-bvid') bvidTouched = true;
+                if (targetId === 'up-mid') midTouched = true;
+                syncInputActions();
+                target.focus();
+            });
+        });
+
+        const fillBvidBtn = document.getElementById('bili-cmt-fill-bvid');
+        if (fillBvidBtn) {
+            fillBvidBtn.addEventListener('click', () => {
+                const ctx = getPageContext();
+                if (!ctx.bvid) return;
+                bvidInput.value = ctx.bvid;
+                bvidTouched = false;
+                syncInputActions();
+                bvidInput.focus();
+            });
+        }
+        const fillMidBtn = document.getElementById('bili-cmt-fill-mid');
+        if (fillMidBtn) {
+            fillMidBtn.addEventListener('click', () => {
+                const ctx = getPageContext();
+                if (!ctx.mid) return;
+                midInput.value = ctx.mid;
+                midTouched = false;
+                syncInputActions();
+                midInput.focus();
+            });
+        }
 
         // ---------- 视频导出 ----------
         document.getElementById('video-start-btn').addEventListener('click', async () => {
@@ -2899,6 +3481,7 @@
             shouldCancel = false;
             exportController = new AbortController();
             exportStartTime = Date.now();
+            setEntryExporting(true);
             // 请求间隔改由全局令牌桶统一调度（并发抓取时也只有它能约束整体 QPS）
             rateLimiter.setInterval(delayVal);
             startProgressUI('视频评论导出中...');
@@ -2927,6 +3510,7 @@
                 isExporting = false;
                 exportController = null;
                 rateLimiter.setInterval(0);
+                setEntryExporting(false);
             }
         });
 
@@ -2949,6 +3533,7 @@
             shouldCancel = false;
             exportController = new AbortController();
             exportStartTime = Date.now();
+            setEntryExporting(true);
             rateLimiter.setInterval(delayVal);
             startProgressUI('UP 主视频批量导出中...');
 
@@ -2976,6 +3561,7 @@
                 isExporting = false;
                 exportController = null;
                 rateLimiter.setInterval(0);
+                setEntryExporting(false);
             }
         });
 
@@ -2997,8 +3583,8 @@
 
         document.addEventListener('mousemove', (e) => {
             if (!isDragging) return;
-            const newLeft = Math.max(0, Math.min(window.innerWidth - 100, e.clientX - dragOffsetX));
-            const newTop = Math.max(0, Math.min(window.innerHeight - 60, e.clientY - dragOffsetY));
+            const newLeft = Math.max(8, Math.min(window.innerWidth - 100, e.clientX - dragOffsetX));
+            const newTop = Math.max(8, Math.min(window.innerHeight - 60, e.clientY - dragOffsetY));
             panel.style.left = newLeft + 'px';
             panel.style.top = newTop + 'px';
             panel.style.right = 'auto';
@@ -3010,6 +3596,16 @@
             isDragging = false;
             panel.classList.remove('bili-cmt-dragging');
         });
+
+        if (typeof window.addEventListener === 'function') {
+            window.addEventListener('resize', () => {
+                if (!panel.style.left || panel.style.left === 'auto') return;
+                const curLeft = parseFloat(panel.style.left) || 0;
+                const curTop = parseFloat(panel.style.top) || 0;
+                panel.style.left = Math.max(8, Math.min(window.innerWidth - 100, curLeft)) + 'px';
+                panel.style.top = Math.max(8, Math.min(window.innerHeight - 60, curTop)) + 'px';
+            });
+        }
     }
 
     // ---------- URL 上下文感知 ----------
@@ -3023,23 +3619,28 @@
         const bvidInput = document.getElementById('video-bvid');
         const midInput = document.getElementById('up-mid');
 
-        if (ctx.bvid && ctx.bvid !== lastDetectedBvid) {
+        if (ctx.bvid && bvidInput && ctx.bvid !== lastDetectedBvid) {
             lastDetectedBvid = ctx.bvid;
-            if (bvidInput && (!bvidTouched || !bvidInput.value.trim())) {
+            if (!bvidTouched || !bvidInput.value.trim()) {
                 bvidInput.value = ctx.bvid;
                 bvidTouched = false;
                 switchTab('video');
             }
         }
 
-        if (ctx.mid && ctx.mid !== lastDetectedMid) {
+        if (ctx.mid && midInput && ctx.mid !== lastDetectedMid) {
             lastDetectedMid = ctx.mid;
-            if (midInput && (!midTouched || !midInput.value.trim())) {
+            if (!midTouched || !midInput.value.trim()) {
                 midInput.value = ctx.mid;
                 midTouched = false;
                 switchTab('up');
             }
         }
+
+        syncInputActions();
+
+        // 页面尚未 load 时由 init() 在 load 后统一启动，避免启动期 replaceState 提前起定时器
+        if (pageLoadStamp < 0) return;
 
         // SPA 路由变化后工具栏会被重建；这里只排队，具体注入时机由稳定性判断决定
         scheduleInject();
