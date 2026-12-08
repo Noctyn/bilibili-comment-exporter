@@ -718,30 +718,32 @@
         .bili-cmt-entry-side {
             width: 46px;
             min-height: 42px;
-            padding: 6px 0;
-            margin-top: 6px;
+            padding: 0;
+            margin: 16px 0 0;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 3px;
-            border-radius: 8px;
+            gap: 0;
             color: #9499a0;
             font-family: ${BCE_FONT};
             cursor: pointer;
             user-select: none;
             -webkit-user-select: none;
-            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
         }
-        .bili-cmt-entry-side:hover { color: #00aeec; }
+        .bili-cmt-entry-side svg { display: block; width: 24px; height: 24px; color: #61666d; flex-shrink: 0; transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+        .bili-cmt-entry-side .side-toolbar__action__text { margin: 4px 0 0; font-size: 12px; line-height: 14px; color: inherit; }
+        .bili-cmt-entry-side:hover,
+        .bili-cmt-entry-side:hover svg { color: #00aeec; }
         .bili-cmt-entry-side:active { transform: scale(0.95); }
-        .bili-cmt-entry-side:focus-visible { outline: 2px solid #00aeec; outline-offset: 2px; }
-        .bili-cmt-entry-side svg { display: block; width: 24px; height: 24px; flex-shrink: 0; }
-        .bili-cmt-entry-side .side-toolbar__action__text { font-size: 12px; line-height: 16px; color: inherit; }
+        .bili-cmt-entry-side:focus-visible { outline: 2px solid #00aeec; outline-offset: 2px; border-radius: 6px; }
         .bili-cmt-entry-side.bili-cmt-dark { color: #868c95; }
-        .bili-cmt-entry-side.bili-cmt-dark:hover { color: #40c4f5; }
-        .bili-cmt-entry-side.is-exporting { color: #d63b6b; background: rgba(251, 114, 153, 0.1); }
-        .bili-cmt-entry-side.bili-cmt-dark.is-exporting { color: #ff85ad; background: rgba(251, 114, 153, 0.16); }
+        .bili-cmt-entry-side.bili-cmt-dark svg { color: #a2a7ae; }
+        .bili-cmt-entry-side.bili-cmt-dark:hover,
+        .bili-cmt-entry-side.bili-cmt-dark:hover svg { color: #40c4f5; }
+        .bili-cmt-entry-side.is-exporting,
+        .bili-cmt-entry-side.is-exporting svg { color: #fb7299; }
 
         /* ========== 空间页入口 ========== */
         .bili-cmt-entry-space {
@@ -3239,6 +3241,7 @@
     const SETTINGS_KEY = 'biliCmtExporter.settings.v1';
 
     const ENTRY_ICON_SVG = '<svg viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M7.75 4.5H20.25A4.75 4.75 0 0 1 25 9.25V14.25A4.75 4.75 0 0 1 20.25 19H10.4L5.35 23.55C4.72 24.12 3.75 23.67 3.75 22.82V9.25A4.75 4.75 0 0 1 7.75 4.5ZM13.1 8.5h1.8v4.4l2.5-2.5 1.3 1.3-4.7 4.7-4.7-4.7 1.3-1.3 2.5 2.5V8.5Z"></path></svg>';
+    const SIDE_ENTRY_ICON_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M7.25 4.25H16.75A4 4 0 0 1 20.75 8.25V13.25A4 4 0 0 1 16.75 17.25H9.6L5.15 20.4C4.35 20.95 3.25 20.38 3.25 19.4V8.25A4 4 0 0 1 7.25 4.25Z"></path><line x1="12" y1="7.75" x2="12" y2="13.25"></line><polyline points="9.5 11.1 12 13.6 14.5 11.1"></polyline></svg>';
     const CLOSE_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
     const DOWNLOAD_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
 
@@ -3689,7 +3692,7 @@
         btn.setAttribute('data-bce-active-label', '导出中');
         btn.setAttribute('aria-label', '导出当前页面评论区');
         btn.title = '导出当前页面评论区';
-        btn.innerHTML = ENTRY_ICON_SVG + '<div class="side-toolbar__action__text"><span>导出</span></div>';
+        btn.innerHTML = SIDE_ENTRY_ICON_SVG + '<div class="side-toolbar__action__text"><span>导出</span></div>';
         const open = (e) => {
             e.preventDefault();
             e.stopPropagation();
