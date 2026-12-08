@@ -27,6 +27,7 @@ const EXPOSE = `
         tryInjectEntry, removeEntry, entryInjectAllowed, isHostHydrating, scheduleInject, watchUrlChanges,
         resetEntryState, startEntryWatchdog, stopEntryWatchdog,
         scanCommentSectionEntries, stopCommentScanner,
+        getCommentEntryVariant, findEntryHost, setEntryExporting,
         setCancel: v => { shouldCancel = v; },
         setExportStart: v => { exportStartTime = v; },
         reset: () => { shouldCancel = false; isExporting = true; }

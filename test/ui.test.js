@@ -291,3 +291,89 @@ test('getPageContext 能识别图文/opus、动态、专栏与番剧页面', () 
         else globalThis.window.__INITIAL_STATE__ = origState;
     }
 });
+
+test('getCommentEntryVariant 根据页面位置返回 compact / ghost / soft 变体', () => {
+    const origPath = globalThis.window.location.pathname;
+    const origHost = globalThis.window.location.hostname;
+
+    try {
+        // 1) 动态流卡片内部：<bili-comments> 位于 .bili-dyn-item 内 -> compact
+        globalThis.window.location.hostname = 'space.bilibili.com';
+        globalThis.window.location.pathname = '/208259/dynamic';
+        assert.equal(
+            api.getCommentEntryVariant({ closest: sel => (sel === '.bili-dyn-item' ? {} : null) }),
+            'compact'
+        );
+
+        // 2) 有主工具栏入口的页面 -> ghost
+        for (const [host, path] of [
+            ['www.bilibili.com', '/video/BV1xxxxxxxxx'],
+            ['www.bilibili.com', '/bangumi/play/ss46086'],
+            ['www.bilibili.com', '/opus/1270745157787975716'],
+            ['t.bilibili.com', '/1270745157787975716']
+        ]) {
+            globalThis.window.location.hostname = host;
+            globalThis.window.location.pathname = path;
+            assert.equal(api.getCommentEntryVariant({ closest: () => null }), 'ghost', `${host}${path} 应为 ghost`);
+        }
+
+        // 3) 独立专栏/音频页无主工具栏 -> soft
+        globalThis.window.location.hostname = 'www.bilibili.com';
+        globalThis.window.location.pathname = '/read/cv53918931/';
+        assert.equal(api.getCommentEntryVariant({ closest: () => null }), 'soft');
+    } finally {
+        globalThis.window.location.pathname = origPath;
+        globalThis.window.location.hostname = origHost;
+    }
+});
+
+test('findEntryHost 在番剧页与图文详情页定位对应原生宿主并构建适配入口', () => {
+    const origPath = globalThis.window.location.pathname;
+    const origHost = globalThis.window.location.hostname;
+
+    try {
+        globalThis.window.location.hostname = 'www.bilibili.com';
+        globalThis.window.location.pathname = '/bangumi/play/ss46086';
+        const bgmFound = api.findEntryHost();
+        assert.ok(bgmFound, '番剧页应匹配到工具栏宿主');
+        const bgmBtn = bgmFound.build();
+        assert.equal(bgmBtn.className, 'bili-cmt-entry-bangumi');
+        assert.equal(bgmBtn.getAttribute('data-bce-label'), '导出评论');
+
+        globalThis.window.location.pathname = '/opus/1270745157787975716';
+        const opusFound = api.findEntryHost();
+        assert.ok(opusFound, '图文详情页应匹配到侧边栏宿主');
+        const opusBtn = opusFound.build();
+        assert.match(opusBtn.className, /bili-cmt-entry-side/);
+        assert.equal(opusBtn.getAttribute('data-bce-label'), '导出');
+        assert.equal(opusBtn.getAttribute('data-bce-active-label'), '导出中');
+    } finally {
+        globalThis.window.location.pathname = origPath;
+        globalThis.window.location.hostname = origHost;
+    }
+});
+
+test('setEntryExporting 根据 data-bce-label / data-bce-active-label 切换文案', () => {
+    const origGetById = document.getElementById;
+    const spanEl = { textContent: '导出' };
+    const attrs = { 'data-bce-label': '导出', 'data-bce-active-label': '导出中' };
+    const toggled = [];
+    const mockBtn = {
+        classList: { toggle: (cls, val) => toggled.push([cls, val]) },
+        getAttribute: k => attrs[k] || null,
+        querySelector: sel => (sel === 'span' ? spanEl : null)
+    };
+    document.getElementById = id => (id === 'bili-cmt-entry' ? mockBtn : origGetById(id));
+
+    try {
+        api.setEntryExporting(true);
+        assert.equal(spanEl.textContent, '导出中');
+        assert.deepEqual(toggled[0], ['is-exporting', true]);
+
+        api.setEntryExporting(false);
+        assert.equal(spanEl.textContent, '导出');
+        assert.deepEqual(toggled[1], ['is-exporting', false]);
+    } finally {
+        document.getElementById = origGetById;
+    }
+});
