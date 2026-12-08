@@ -672,7 +672,8 @@
         .bili-cmt-entry.is-exporting { color: #d63b6b; background: rgba(251, 114, 153, 0.08); }
         .bili-cmt-entry.bili-cmt-dark.is-exporting { color: #ff85ad; background: rgba(251, 114, 153, 0.16); }
         .bili-cmt-entry.is-exporting::after,
-        .bili-cmt-entry-space.is-exporting::after {
+        .bili-cmt-entry-space.is-exporting::after,
+        .bili-cmt-entry-bangumi.is-exporting::after {
             content: "";
             width: 6px;
             height: 6px;
@@ -681,6 +682,66 @@
             margin-left: 2px;
             animation: bcePulse 1.4s ease-in-out infinite;
         }
+
+        /* ========== 番剧工具栏入口 ========== */
+        .bili-cmt-entry-bangumi {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-sizing: content-box;
+            height: 28px;
+            padding: 0 8px 12px 0;
+            margin: 0;
+            vertical-align: baseline;
+            border-radius: 6px;
+            color: #61666d;
+            font-size: 14px;
+            font-weight: 500;
+            line-height: 28px;
+            font-family: ${BCE_FONT};
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            white-space: nowrap;
+            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+        }
+        .bili-cmt-entry-bangumi:hover { color: #00aeec; }
+        .bili-cmt-entry-bangumi:active { color: #00a1d6; transform: scale(0.96); }
+        .bili-cmt-entry-bangumi:focus-visible { outline: 2px solid #00aeec; outline-offset: 2px; }
+        .bili-cmt-entry-bangumi svg { display: block; width: 24px; height: 24px; flex-shrink: 0; }
+        .bili-cmt-entry-bangumi.bili-cmt-dark { color: #a2a7ae; }
+        .bili-cmt-entry-bangumi.bili-cmt-dark:hover { color: #40c4f5; }
+        .bili-cmt-entry-bangumi.is-exporting { color: #d63b6b; background: rgba(251, 114, 153, 0.08); }
+        .bili-cmt-entry-bangumi.bili-cmt-dark.is-exporting { color: #ff85ad; background: rgba(251, 114, 153, 0.16); }
+
+        /* ========== 图文/动态详情侧边栏入口 ========== */
+        .bili-cmt-entry-side {
+            width: 46px;
+            min-height: 42px;
+            padding: 6px 0;
+            margin-top: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            border-radius: 8px;
+            color: #9499a0;
+            font-family: ${BCE_FONT};
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+        }
+        .bili-cmt-entry-side:hover { color: #00aeec; }
+        .bili-cmt-entry-side:active { transform: scale(0.95); }
+        .bili-cmt-entry-side:focus-visible { outline: 2px solid #00aeec; outline-offset: 2px; }
+        .bili-cmt-entry-side svg { display: block; width: 24px; height: 24px; flex-shrink: 0; }
+        .bili-cmt-entry-side .side-toolbar__action__text { font-size: 12px; line-height: 16px; color: inherit; }
+        .bili-cmt-entry-side.bili-cmt-dark { color: #868c95; }
+        .bili-cmt-entry-side.bili-cmt-dark:hover { color: #40c4f5; }
+        .bili-cmt-entry-side.is-exporting { color: #d63b6b; background: rgba(251, 114, 153, 0.1); }
+        .bili-cmt-entry-side.bili-cmt-dark.is-exporting { color: #ff85ad; background: rgba(251, 114, 153, 0.16); }
 
         /* ========== 空间页入口 ========== */
         .bili-cmt-entry-space {
@@ -1720,9 +1781,9 @@
             gap: 5px;
             height: 28px;
             padding: 0 10px;
-            border: 1px solid #e3e5e7;
+            border: none;
             border-radius: 6px;
-            background: transparent;
+            background: #f1f2f3;
             color: #61666d;
             font-size: 13px;
             font-weight: 500;
@@ -1732,20 +1793,19 @@
             user-select: none;
             -webkit-user-select: none;
             white-space: nowrap;
-            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
         }
         .bili-cmt-comment-entry:hover {
             color: #d63b6b;
-            background: rgba(251, 114, 153, 0.1);
-            border-color: rgba(251, 114, 153, 0.32);
+            background: rgba(251, 114, 153, 0.11);
         }
         .bili-cmt-comment-entry:active { transform: scale(0.96); }
         .bili-cmt-comment-entry:focus-visible { outline: 2px solid #fb7299; outline-offset: 2px; }
         .bili-cmt-comment-entry svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
-        .bili-cmt-comment-entry.is-exporting { color: #d63b6b; background: rgba(251, 114, 153, 0.1); border-color: rgba(251, 114, 153, 0.35); }
-        .bili-cmt-comment-entry.bili-cmt-dark { color: #a2a7ae; border-color: #2f3136; }
-        .bili-cmt-comment-entry.bili-cmt-dark:hover { color: #ff85ad; background: rgba(251, 114, 153, 0.16); border-color: rgba(251, 114, 153, 0.38); }
-        .bili-cmt-comment-entry.bili-cmt-dark.is-exporting { color: #ff85ad; background: rgba(251, 114, 153, 0.18); }
+        .bili-cmt-comment-entry.is-exporting { color: #d63b6b; background: rgba(251, 114, 153, 0.14); }
+        .bili-cmt-comment-entry.bili-cmt-dark { background: #2a2c31; color: #a2a7ae; }
+        .bili-cmt-comment-entry.bili-cmt-dark:hover { color: #ff85ad; background: rgba(251, 114, 153, 0.16); }
+        .bili-cmt-comment-entry.bili-cmt-dark.is-exporting { color: #ff85ad; background: rgba(251, 114, 153, 0.2); }
 
         /* ========== 降低动效偏好 ========== */
         @media (prefers-reduced-motion: reduce) {
@@ -1756,6 +1816,7 @@
             .bili-cmt-live-dot,
             .bili-cmt-entry.is-exporting::after,
             .bili-cmt-entry-space.is-exporting::after,
+            .bili-cmt-entry-bangumi.is-exporting::after,
             .bili-cmt-tab::after,
             .bili-cmt-switch-track,
             .bili-cmt-switch-track::after,
@@ -3189,7 +3250,7 @@
             gap: 5px;
             height: 28px;
             padding: 0 10px;
-            border: 1px solid var(--line_regular, #e3e5e7);
+            border: none;
             border-radius: 6px;
             background: transparent;
             color: var(--text2, #61666d);
@@ -3202,12 +3263,11 @@
             -webkit-user-select: none;
             white-space: nowrap;
             flex-shrink: 0;
-            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
         }
         .bce-comment-entry:hover {
             color: var(--brand_pink, #fb7299);
             background: rgba(251, 114, 153, 0.1);
-            border-color: rgba(251, 114, 153, 0.35);
         }
         .bce-comment-entry:active { transform: scale(0.96); }
         .bce-comment-entry:focus-visible { outline: 2px solid var(--brand_pink, #fb7299); outline-offset: 2px; }
@@ -3215,16 +3275,60 @@
         .bce-comment-entry.is-exporting {
             color: #d63b6b;
             background: rgba(251, 114, 153, 0.12);
-            border-color: rgba(251, 114, 153, 0.4);
         }
-        .bce-comment-entry.bce-dark {
-            color: #a2a7ae;
-            border-color: #2f3136;
+
+        /* 已有页面主工具栏入口时（视频 / 番剧 / 图文详情），评论区头部保持极简安静 */
+        .bce-comment-entry.bce-variant-ghost {
+            height: 26px;
+            padding: 0 8px;
+            background: transparent;
+            color: var(--text3, #9499a0);
+            font-size: 13px;
+            gap: 5px;
         }
+        .bce-comment-entry.bce-variant-ghost:hover {
+            color: var(--brand_pink, #fb7299);
+            background: rgba(251, 114, 153, 0.08);
+        }
+
+        /* 动态流卡片内部评论区：紧凑轻胶囊 */
+        .bce-comment-entry.bce-variant-compact {
+            height: 24px;
+            padding: 0 8px;
+            border-radius: 999px;
+            background: rgba(148, 153, 160, 0.12);
+            color: var(--text2, #61666d);
+            font-size: 12px;
+            gap: 4px;
+        }
+        .bce-comment-entry.bce-variant-compact svg { width: 13px; height: 13px; }
+        .bce-comment-entry.bce-variant-compact:hover {
+            color: var(--brand_pink, #fb7299);
+            background: rgba(251, 114, 153, 0.12);
+        }
+
+        /* 无侧边/工具栏入口的独立页面（如老专栏 / 音频 / 话题等）：柔和无边框底色 */
+        .bce-comment-entry.bce-variant-soft {
+            height: 28px;
+            padding: 0 10px;
+            border-radius: 6px;
+            background: var(--bg2, #f1f2f3);
+            color: var(--text2, #61666d);
+            font-size: 13px;
+            gap: 5px;
+        }
+        .bce-comment-entry.bce-variant-soft:hover {
+            color: var(--brand_pink, #fb7299);
+            background: rgba(251, 114, 153, 0.11);
+        }
+
+        .bce-comment-entry.bce-dark { color: #a2a7ae; }
+        .bce-comment-entry.bce-dark.bce-variant-ghost { color: #868c95; background: transparent; }
+        .bce-comment-entry.bce-dark.bce-variant-compact { background: rgba(255, 255, 255, 0.08); color: #a2a7ae; }
+        .bce-comment-entry.bce-dark.bce-variant-soft { background: #2a2c31; color: #a2a7ae; }
         .bce-comment-entry.bce-dark:hover {
             color: #ff85ad;
-            background: rgba(251, 114, 153, 0.16);
-            border-color: rgba(251, 114, 153, 0.38);
+            background: rgba(251, 114, 153, 0.14);
         }
         .bce-comment-entry.bce-dark.is-exporting {
             color: #ff85ad;
@@ -3238,6 +3342,15 @@
         '.video-toolbar-left-main',
         '.video-toolbar-left',
         '.video-toolbar'
+    ];
+
+    const BANGUMI_ENTRY_HOSTS = [
+        '.toolbar .toolbar-left',
+        '.toolbar-left'
+    ];
+
+    const SIDE_TOOLBAR_ENTRY_HOSTS = [
+        '.side-toolbar__box'
     ];
 
     const SPACE_ENTRY_HOSTS = [
@@ -3299,13 +3412,15 @@
 
     function setEntryExporting(active) {
         const isOn = !!active;
-        const text = isOn ? '导出中…' : '导出评论';
         const btn = document.getElementById(ENTRY_BTN_ID);
         if (btn) {
             btn.classList.toggle('is-exporting', isOn);
+            const activeLabel = (typeof btn.getAttribute === 'function' && btn.getAttribute('data-bce-active-label')) || '导出中…';
+            const idleLabel = (typeof btn.getAttribute === 'function' && btn.getAttribute('data-bce-label')) || '导出评论';
             const label = btn.querySelector('span');
-            if (label) label.textContent = text;
+            if (label) label.textContent = isOn ? activeLabel : idleLabel;
         }
+        const text = isOn ? '导出中…' : '导出评论';
         for (const cbtn of getAllCommentEntryButtons()) {
             cbtn.classList.toggle('is-exporting', isOn);
             const span = cbtn.querySelector && cbtn.querySelector('span');
@@ -3520,6 +3635,8 @@
         btn.className = 'bili-cmt-entry';
         btn.setAttribute('role', 'button');
         btn.setAttribute('tabindex', '0');
+        btn.setAttribute('data-bce-label', '导出评论');
+        btn.setAttribute('data-bce-active-label', '导出中…');
         btn.setAttribute('aria-label', '导出当前视频评论区');
         btn.title = '导出当前视频评论区';
         btn.innerHTML = ENTRY_ICON_SVG + '<span>导出评论</span>';
@@ -3538,12 +3655,61 @@
         return wrap;
     }
 
+    function buildBangumiEntry() {
+        const btn = document.createElement('span');
+        btn.id = ENTRY_BTN_ID;
+        btn.className = 'bili-cmt-entry-bangumi';
+        btn.setAttribute('role', 'button');
+        btn.setAttribute('tabindex', '0');
+        btn.setAttribute('data-bce-label', '导出评论');
+        btn.setAttribute('data-bce-active-label', '导出中…');
+        btn.setAttribute('aria-label', '导出当前番剧评论区');
+        btn.title = '导出当前番剧评论区';
+        btn.innerHTML = ENTRY_ICON_SVG + '<span>导出评论</span>';
+        const open = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            togglePanel(true);
+            if (!isExporting) switchTab('video');
+        };
+        btn.addEventListener('click', open);
+        btn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') open(e);
+        });
+        return btn;
+    }
+
+    function buildSideToolbarEntry() {
+        const btn = document.createElement('div');
+        btn.id = ENTRY_BTN_ID;
+        btn.className = 'side-toolbar__action bili-cmt-entry-side';
+        btn.setAttribute('role', 'button');
+        btn.setAttribute('tabindex', '0');
+        btn.setAttribute('data-bce-label', '导出');
+        btn.setAttribute('data-bce-active-label', '导出中');
+        btn.setAttribute('aria-label', '导出当前页面评论区');
+        btn.title = '导出当前页面评论区';
+        btn.innerHTML = ENTRY_ICON_SVG + '<div class="side-toolbar__action__text"><span>导出</span></div>';
+        const open = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openPanelForTarget(getPageContext());
+        };
+        btn.addEventListener('click', open);
+        btn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') open(e);
+        });
+        return btn;
+    }
+
     function buildSpaceEntry(variant) {
         const btn = document.createElement('div');
         btn.id = ENTRY_BTN_ID;
         btn.className = 'bili-cmt-entry-space' + (variant === 'legacy' ? ' bili-cmt-entry-space-legacy' : '');
         btn.setAttribute('role', 'button');
         btn.setAttribute('tabindex', '0');
+        btn.setAttribute('data-bce-label', '导出评论');
+        btn.setAttribute('data-bce-active-label', '导出中…');
         btn.setAttribute('aria-label', '批量导出该 UP 主视频评论区');
         btn.title = '批量导出该 UP 主视频评论区';
         btn.innerHTML = ENTRY_ICON_SVG + '<span>导出评论</span>';
@@ -3586,14 +3752,35 @@
         window.addEventListener('load', () => { pageLoadStamp = Date.now(); }, { once: true });
     }
 
+    function isDynamicDetailRoute() {
+        const pathname = window.location.pathname || '';
+        const hostname = window.location.hostname || '';
+        return /^\/opus\//.test(pathname)
+            || (/^t\.bilibili\.com$/.test(hostname) && /^\/(?:h5\/dynamic\/detail\/)?\d+/.test(pathname));
+    }
+
     function findEntryHost() {
-        if (/^\/video\//.test(window.location.pathname)) {
+        const pathname = window.location.pathname || '';
+        const hostname = window.location.hostname || '';
+        if (/^\/video\//.test(pathname)) {
             for (const sel of VIDEO_ENTRY_HOSTS) {
                 const host = document.querySelector(sel);
                 if (host) return { host: host, build: buildVideoEntry };
             }
         }
-        if (/space\.bilibili\.com$/.test(window.location.hostname)) {
+        if (/^\/bangumi\/play\//.test(pathname)) {
+            for (const sel of BANGUMI_ENTRY_HOSTS) {
+                const host = document.querySelector(sel);
+                if (host) return { host: host, build: buildBangumiEntry };
+            }
+        }
+        if (isDynamicDetailRoute()) {
+            for (const sel of SIDE_TOOLBAR_ENTRY_HOSTS) {
+                const host = document.querySelector(sel);
+                if (host) return { host: host, build: buildSideToolbarEntry };
+            }
+        }
+        if (/space\.bilibili\.com$/.test(hostname)) {
             for (const item of SPACE_ENTRY_HOSTS) {
                 const host = document.querySelector(item.selector);
                 if (host) return { host: host, build: () => buildSpaceEntry(item.variant) };
@@ -3810,6 +3997,20 @@
         return false;
     }
 
+    function getCommentEntryVariant(bc) {
+        if (bc && typeof bc.closest === 'function' && bc.closest('.bili-dyn-item')) {
+            return 'compact';
+        }
+        const pathname = window.location.pathname || '';
+        if (/^\/video\//.test(pathname)
+            || /^\/bangumi\/play\//.test(pathname)
+            || isDynamicDetailRoute()
+            || document.getElementById(ENTRY_BTN_ID)) {
+            return 'ghost';
+        }
+        return 'soft';
+    }
+
     function injectBiliCommentsEntry(bc) {
         if (!bc || pageLoadStamp < 0 || isHostHydrating(bc)) return false;
         const srRoot = bc.shadowRoot;
@@ -3831,9 +4032,10 @@
             hdrRoot.appendChild(styleEl);
         }
 
+        const variant = getCommentEntryVariant(bc);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'bce-comment-entry'
+        btn.className = `bce-comment-entry bce-variant-${variant}`
             + (isPageDark() ? ' bce-dark' : '')
             + (isExporting ? ' is-exporting' : '');
         btn.setAttribute('data-bce-comment-entry', '1');
