@@ -346,3 +346,198 @@ test('投稿列表按 bvid 去重，且只抓一次', async () => {
     assert.equal(r.allComments.length, 2, '两个不同视频各 1 条');
     assert.equal(env.calls.filter(u => u.includes('reply/wbi/main')).length, 2, '重复 bvid 不应重复抓取');
 });
+
+// ---------------------------------------------------------------- 全站多类型评论区支持
+
+test('parseCommentTarget 支持视频、动态、图文、专栏、音频、番剧及显式 type:oid', () => {
+    const listVid = api.parseCommentTarget('https://www.bilibili.com/list/watchlater?bvid=BV17x411w7KC');
+    assert.equal(listVid.type, 1);
+    assert.equal(listVid.oid, '170001');
+    assert.equal(listVid.bvid, 'BV17x411w7KC');
+    assert.equal(listVid.needsResolve, false);
+
+    const cv = api.parseCommentTarget('https://www.bilibili.com/read/cv53918931/');
+    assert.equal(cv.type, 12);
+    assert.equal(cv.oid, '53918931');
+    assert.equal(cv.targetId, 'cv53918931');
+    assert.equal(cv.needsResolve, false);
+
+    const cvMobile = api.parseCommentTarget('https://www.bilibili.com/read/mobile/53918931');
+    assert.equal(cvMobile.type, 12);
+    assert.equal(cvMobile.oid, '53918931');
+
+    const au = api.parseCommentTarget('https://www.bilibili.com/audio/au123456');
+    assert.equal(au.type, 14);
+    assert.equal(au.oid, '123456');
+    assert.equal(au.targetId, 'au123456');
+
+    const tDyn = api.parseCommentTarget('https://t.bilibili.com/967717348014293017?tab=2');
+    assert.equal(tDyn.dynamicId, '967717348014293017');
+    assert.equal(tDyn.needsResolve, true);
+
+    const opusDyn = api.parseCommentTarget('https://www.bilibili.com/opus/1270745157787975716');
+    assert.equal(opusDyn.dynamicId, '1270745157787975716');
+    assert.equal(opusDyn.needsResolve, true);
+
+    const rawLongId = api.parseCommentTarget('967717348014293017');
+    assert.equal(rawLongId.dynamicId, '967717348014293017');
+    assert.equal(rawLongId.needsResolve, true);
+
+    const bgmEp = api.parseCommentTarget('https://www.bilibili.com/bangumi/play/ep123456');
+    assert.equal(bgmEp.epId, '123456');
+    assert.equal(bgmEp.kind, 'bangumi');
+    assert.equal(bgmEp.needsResolve, true);
+
+    const bgmSs = api.parseCommentTarget('ss46086');
+    assert.equal(bgmSs.seasonId, '46086');
+    assert.equal(bgmSs.needsResolve, true);
+
+    const explicit17 = api.parseCommentTarget('17:967717348014293017');
+    assert.equal(explicit17.type, 17);
+    assert.equal(explicit17.oid, '967717348014293017');
+    assert.equal(explicit17.needsResolve, false);
+
+    const explicit33 = api.parseCommentTarget('type=33, 888999');
+    assert.equal(explicit33.type, 33);
+    assert.equal(explicit33.oid, '888999');
+
+    assert.equal(api.parseCommentTarget('0:123'), null);
+    assert.equal(api.parseCommentTarget('BV1!!!!!!!!!'), null);
+    assert.equal(api.parseCommentTarget(''), null);
+});
+
+test('resolveCommentTarget 能解析动态详情（type 17 / 11 / 1）与本地 __INITIAL_STATE__ 缓存', async () => {
+    // 1) type=17 纯文本动态（19 位长 oid）
+    env.setRoutes([{
+        match: 'x/polymer/web-dynamic/v1/detail',
+        handler: () => ({
+            body: {
+                code: 0,
+                data: {
+                    item: {
+                        basic: { comment_type: 17, comment_id_str: '967717348014293017' },
+                        modules: { module_dynamic: { major: { opus: { title: '动态标题测试' } } } }
+                    }
+                }
+            }
+        })
+    }]);
+    const r17 = await api.resolveCommentTarget(api.parseCommentTarget('https://t.bilibili.com/967717348014293017'));
+    assert.equal(r17.type, 17);
+    assert.equal(r17.oid, '967717348014293017');
+    assert.equal(r17.title, '动态标题测试');
+    assert.equal(r17.needsResolve, false);
+
+    // 2) type=11 相簿/图文动态
+    env.setRoutes([{
+        match: 'x/polymer/web-dynamic/v1/detail',
+        handler: () => ({
+            body: { code: 0, data: { item: { basic: { comment_type: 11, comment_id_str: '326122895' } } } }
+        })
+    }]);
+    const r11 = await api.resolveCommentTarget(api.parseCommentTarget('https://www.bilibili.com/opus/967717348014293017'));
+    assert.equal(r11.type, 11);
+    assert.equal(r11.oid, '326122895');
+
+    // 3) type=1 视频动态（回算出 bvid）
+    env.setRoutes([{
+        match: 'x/polymer/web-dynamic/v1/detail',
+        handler: () => ({
+            body: { code: 0, data: { item: { basic: { comment_type: 1, comment_id_str: '170001' } } } }
+        })
+    }]);
+    const r1 = await api.resolveCommentTarget(api.parseCommentTarget('dyn967717348014293017'));
+    assert.equal(r1.type, 1);
+    assert.equal(r1.oid, '170001');
+    assert.equal(r1.bvid, 'BV17x411w7KC');
+
+    // 4) __INITIAL_STATE__.detail 零请求快速路径
+    env.setRoutes([]);
+    const prevState = globalThis.window.__INITIAL_STATE__;
+    globalThis.window.__INITIAL_STATE__ = {
+        detail: {
+            id_str: '1270745157787975716',
+            basic: { comment_type: 12, comment_id_str: '53918931', title: '局部缓存专栏' }
+        }
+    };
+    try {
+        const fast = await api.resolveCommentTarget(api.parseCommentTarget('https://www.bilibili.com/opus/1270745157787975716'));
+        assert.equal(fast.type, 12);
+        assert.equal(fast.oid, '53918931');
+        assert.equal(fast.title, '局部缓存专栏');
+        assert.equal(env.calls.length, 0, '命中本地 __INITIAL_STATE__ 不应再发请求');
+    } finally {
+        if (prevState === undefined) delete globalThis.window.__INITIAL_STATE__;
+        else globalThis.window.__INITIAL_STATE__ = prevState;
+    }
+});
+
+test('resolveCommentTarget 能通过 pgc/view/web/season 解析番剧 ep 与 ss', async () => {
+    env.setRoutes([{
+        match: 'pgc/view/web/season',
+        handler: () => ({
+            body: {
+                code: 0,
+                result: {
+                    title: '测试番剧',
+                    episodes: [
+                        { id: 1001, aid: 170001, bvid: 'BV17x411w7KC', long_title: '第一话' },
+                        { id: 1002, aid: 993635655530436, bvid: 'BV1xxxxxxxxx', long_title: '第二话' }
+                    ]
+                }
+            }
+        })
+    }]);
+
+    const epRes = await api.resolveCommentTarget(api.parseCommentTarget('https://www.bilibili.com/bangumi/play/ep1002'));
+    assert.equal(epRes.type, 1);
+    assert.equal(epRes.oid, '993635655530436');
+    assert.equal(epRes.bvid, 'BV1xxxxxxxxx');
+    assert.equal(epRes.title, '第二话');
+
+    const ssRes = await api.resolveCommentTarget(api.parseCommentTarget('https://www.bilibili.com/bangumi/play/ss46086'));
+    assert.equal(ssRes.type, 1);
+    assert.equal(ssRes.oid, '170001');
+    assert.equal(ssRes.bvid, 'BV17x411w7KC');
+});
+
+test('exportVideoComments 透传自定义 type 并精确保留 19 位长 oid', async () => {
+    api.reset();
+    env.setRoutes([
+        NAV_ROUTE,
+        mainRoute(() => ({
+            body: {
+                code: 0,
+                data: {
+                    cursor: cursor(null, true),
+                    replies: [makeReply(50, { oid: 967717348014293000, rcount: 1 })]
+                }
+            }
+        })),
+        {
+            match: 'x/v2/reply/reply',
+            handler: () => ({
+                body: {
+                    code: 0,
+                    data: {
+                        page: { count: 1 },
+                        replies: [makeReply(51, { oid: 967717348014293000, parent: 50 })]
+                    }
+                }
+            })
+        }
+    ]);
+
+    const r = await api.exportVideoComments('967717348014293017', 'dyn_967717348014293017', 3, true, 0, { type: 17 });
+    assert.equal(r.completed, true);
+    assert.equal(r.allComments.length, 2);
+    assert.equal(r.allComments[0].oid, '967717348014293017', '应保留精确 19 位 oid 字符串而非丢失精度的 Number');
+    assert.equal(r.allComments[1].oid, '967717348014293017');
+
+    const mainCall = env.calls.find(u => u.includes('x/v2/reply/wbi/main'));
+    const subCall = env.calls.find(u => u.includes('x/v2/reply/reply'));
+    assert.equal(new URL(mainCall).searchParams.get('type'), '17');
+    assert.equal(new URL(mainCall).searchParams.get('oid'), '967717348014293017');
+    assert.equal(new URL(subCall).searchParams.get('type'), '17');
+    assert.equal(new URL(subCall).searchParams.get('oid'), '967717348014293017');
+});

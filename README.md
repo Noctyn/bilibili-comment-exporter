@@ -1,15 +1,15 @@
 # Bilibili Comment Exporter
 
-用于导出哔哩哔哩（Bilibili）视频评论区的浏览器用户脚本。在视频播放页或 UP 主空间页点击「导出评论」，即可抓取一级评论与楼中楼回复并保存为 CSV 文件。
+用于导出哔哩哔哩（Bilibili）全站各页面评论区的浏览器用户脚本。支持视频页、动态流、动态/图文详情页（Opus）、专栏、番剧与 UP 主空间等任意带有评论区的页面，点击评论区头部或工具栏中的「导出评论」即可抓取一级评论与楼中楼回复并保存为 CSV 文件。
 
 [![GitHub Repo stars](https://img.shields.io/github/stars/Noctyn/bilibili-comment-exporter?style=flat-square)](https://github.com/Noctyn/bilibili-comment-exporter) [![GitHub repo size](https://img.shields.io/github/repo-size/Noctyn/bilibili-comment-exporter?style=flat-square)](https://github.com/Noctyn/bilibili-comment-exporter) [![GitHub last commit](https://img.shields.io/github/last-commit/Noctyn/bilibili-comment-exporter?style=flat-square)](https://github.com/Noctyn/bilibili-comment-exporter) [![GitHub license](https://img.shields.io/github/license/Noctyn/bilibili-comment-exporter?style=flat-square)](https://github.com/Noctyn/bilibili-comment-exporter/blob/main/LICENSE) [![GitHub top language](https://img.shields.io/github/languages/top/Noctyn/bilibili-comment-exporter?style=flat-square)](https://github.com/Noctyn/bilibili-comment-exporter)
 ---
 
 ## 功能特性
 
-- **完整评论抓取**：支持导出主评论与楼中楼（二级子评论），可选按热度或发布时间排序。
+- **全站评论区通用导出**：不仅支持普通视频（`type=1`），还支持动态页（`t.bilibili.com` / 动态流卡片，如 `type=17` / `11`）、图文/Opus、专栏（`cv` / `type=12`）、番剧/影视（`ep` / `ss`）、音频（`au` / `type=14`）及任意 `type:oid` 评论区，支持按热度或发布时间排序并抓取楼中楼。
 - **UP 主批量导出**：支持在 UP 主空间页按页批量抓取多部投稿评论，并合并为单个 CSV 文件。
-- **页面内嵌交互**：操作入口直接集成于视频工具栏与空间页操作区；界面采用 B 站配色与视觉规范（`#FB7299` 主题色、细边框卡片、下划线标签页），自适应页面深浅色模式，并持久化保存上一次的导出配置。
+- **评论区内置入口 + 页面原生集成**：自动识别新版 `<bili-comments>` Shadow DOM 与旧版评论区，在评论区标题栏右侧注入「导出评论」按钮（在视频页同时保留工具栏入口，在空间页保留关注栏入口）；界面采用 B 站配色与视觉规范（`#FB7299` 主题色、细边框卡片、下划线标签页），自适应页面深浅色模式，并持久化保存上一次的导出配置。
 - **内置 Wbi 签名**：自动获取 `img_key` 与 `sub_key` 计算接口签名，避免请求返回 `-403`。
 - **兼容主流表格软件**：导出文件包含 UTF-8 BOM 头，使用 Excel 或 WPS 直接打开无中文乱码。
 - **内置统计看板**：导出完成后自动统计并展示 IP 属地 Top 5、LV1–LV6 等级分布及性别比例。
@@ -41,17 +41,19 @@
 
 ## 使用说明
 
-### 单视频导出
+### 全站评论区导出（视频 / 动态 / 图文 / 专栏 / 番剧等）
 
-1. 打开任意 B 站视频播放页（`https://www.bilibili.com/video/BV...`）。
-2. 点击视频下方操作栏（点赞、投币、收藏、分享右侧）的「导出评论」按钮打开控制面板，当前视频的 BVID 将自动填入。
-3. 配置导出参数：
+1. 打开任意带有评论区的 B 站页面：
+   - **视频页**：`https://www.bilibili.com/video/BV...`（可在视频下方操作栏或评论区标题栏点击「导出评论」）
+   - **动态页 / 动态流**：在 `https://t.bilibili.com/...`、空间动态或 `/opus/...` 图文页展开任意一条动态的评论区，点击评论区标题栏右侧的「导出评论」，面板会自动填入该动态对应的真实 `type:oid`
+   - **专栏 / 番剧 / 音频及其他页面**：打开 `/read/cv...`、`/bangumi/play/ep...` 等页面，在评论区标题栏点击「导出评论」，或直接在面板中输入链接 / ID（也支持直接输入 `type:oid`，例如 `17:967717348014293017`）
+2. 在面板「评论导出」页签确认识别到的目标类型标签，并配置导出参数：
    - **排序方式**：热度优先 / 时间优先
    - **抓取范围**：是否包含楼中楼回复
    - **数量上限**：主评论最大抓取条数（留空表示不限制）
    - **请求间隔**：默认 `500` ms（数据量较大时建议适当调高，以降低触发风控的概率）
-4. 点击「开始导出」，面板将实时显示抓取进度与运行日志。
-5. 抓取完成后自动下载 CSV 文件，并切换至数据统计视图。
+3. 点击「开始导出」，面板将实时显示抓取进度与运行日志。
+4. 抓取完成后自动下载 CSV 文件，并切换至数据统计视图。
 
 ### UP 主空间批量导出
 
@@ -70,13 +72,13 @@
 
 | 字段名称 | 类型 | 说明 | 示例 |
 | :--- | :--- | :--- | :--- |
-| `bvid` | String | 视频 BV 号 | `BV1xxxxxxxxx` |
+| `bvid` | String | 视频 BV 号（非视频评论区为目标标识，如 `cv...`、`dyn_...`、`type17_...`） | `BV1xxxxxxxxx` |
 | `upname` | String | 评论者用户名 | `用户A` |
 | `sex` | String | 评论者性别 | `男` / `女` / `保密` |
 | `content` | String | 评论正文内容 | `精彩的视频！` |
 | `pictures` | String | 评论附带图片 URL（多张图片以 `;` 分隔） | `https://i0.hdslb.com/...` |
 | `rpid` | Number | 当前评论 ID | `243795113873` |
-| `oid` | Number | 视频 AVID（十进制数字） | `993635655530436` |
+| `oid` | Number / String | 评论区主体 ID（视频为 AVID，动态/专栏等为对应业务 `oid`） | `993635655530436` |
 | `mid` | Number | 评论者 UID | `123456` |
 | `parent` | Number | 父评论 ID（一级评论为 `0`，子评论为对应父评论 ID） | `0` |
 | `fans_grade` | Number | 是否佩戴粉丝勋章（`0`：未佩戴，`1`：已佩戴）* | `1` |

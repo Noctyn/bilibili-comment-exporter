@@ -5,13 +5,15 @@
 // @supportURL   https://github.com/Noctyn/bilibili-comment-exporter/issues
 // @updateURL    https://raw.githubusercontent.com/Noctyn/bilibili-comment-exporter/main/bilibili_comment_exporter.user.js
 // @downloadURL  https://raw.githubusercontent.com/Noctyn/bilibili-comment-exporter/main/bilibili_comment_exporter.user.js
-// @version      0.5.4
-// @description  一款基于 Bilibili API 的视频评论区导出工具，入口集成在视频工具栏与 UP 主空间页中，支持导出主评论和楼中楼为 CSV（UTF-8 BOM 防乱码），并带有实时 IP 属地、等级及性别数据统计看板。
+// @version      0.6.0
+// @description  一款基于 Bilibili API 的全站评论区导出工具，支持视频页、动态流、图文/专栏（Opus）、番剧等任意带有评论区的 B 站页面，支持导出主评论和楼中楼为 CSV（UTF-8 BOM 防乱码），并带有实时 IP 属地、等级及性别数据统计看板。
 // @author       heroxv
 // @license      MIT
 // @icon         https://raw.githubusercontent.com/Noctyn/bilibili-comment-exporter/main/assets/logo.svg
-// @match        *://*.bilibili.com/video/*
+// @match        *://www.bilibili.com/*
+// @match        *://t.bilibili.com/*
 // @match        *://space.bilibili.com/*
+// @match        *://h.bilibili.com/*
 // @grant        none
 // @run-at       document-end
 // ==/UserScript==
@@ -578,7 +580,9 @@
                 if (json.data && json.data.v_voucher) {
                     throw new ApiError('接口返回验证码挑战 (v_voucher)，请稍后重试或更换网络环境', { code: -352 });
                 }
-                return json.data || {};
+                if (json.data !== undefined && json.data !== null) return json.data;
+                if (json.result !== undefined && json.result !== null) return json.result;
+                return {};
             }
 
             // -403 = Wbi 签名被拒（密钥可能已更替）：刷新密钥后重试一次
@@ -593,10 +597,10 @@
         }, { retries, signal });
     }
 
-    async function fetchCommentsPage(oid, mode, paginationStr, signal = null) {
+    async function fetchCommentsPage(oid, mode, paginationStr, signal = null, type = 1) {
         const params = {
-            oid: oid,
-            type: 1,
+            oid: String(oid),
+            type: Number(type) || 1,
             mode: mode, // 2 = 仅按时间, 3 = 仅按热度
             pagination_str: JSON.stringify({ offset: paginationStr || '' }),
             plat: 1,
@@ -610,10 +614,10 @@
         return data;
     }
 
-    async function fetchSubCommentsPage(oid, rootRpid, pageNum, signal = null) {
+    async function fetchSubCommentsPage(oid, rootRpid, pageNum, signal = null, type = 1) {
         return apiGet('/x/v2/reply/reply', {
-            oid: oid,
-            type: 1,
+            oid: String(oid),
+            type: Number(type) || 1,
             root: rootRpid.toString(),
             ps: 20,   // 文档：1-49，但单页最多返回 20 条
             pn: pageNum,
@@ -1680,6 +1684,69 @@
         .gender-item .g-count { font-size: 11px; color: var(--bce-text-3); font-variant-numeric: tabular-nums; }
         .dashboard-footer { margin-top: 2px; }
 
+        /* ========== 评论目标类型徽标与标签组 ========== */
+        .bili-cmt-label-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+        .bili-cmt-label-group > label {
+            font-size: 12.5px;
+            font-weight: 500;
+            line-height: 18px;
+            color: var(--bce-text-2);
+        }
+        .bili-cmt-target-pill {
+            display: inline-flex;
+            align-items: center;
+            height: 18px;
+            padding: 0 7px;
+            border-radius: 999px;
+            background: var(--bce-brand-weak);
+            color: var(--bce-brand-text);
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1;
+            white-space: nowrap;
+        }
+        .bili-cmt-target-pill[hidden] { display: none; }
+
+        /* ========== 评论区头部内置入口（旧版 Light DOM 兜底） ========== */
+        .bili-cmt-comment-entry {
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 28px;
+            padding: 0 10px;
+            border: 1px solid #e3e5e7;
+            border-radius: 6px;
+            background: transparent;
+            color: #61666d;
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1;
+            font-family: ${BCE_FONT};
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            white-space: nowrap;
+            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+        }
+        .bili-cmt-comment-entry:hover {
+            color: #d63b6b;
+            background: rgba(251, 114, 153, 0.1);
+            border-color: rgba(251, 114, 153, 0.32);
+        }
+        .bili-cmt-comment-entry:active { transform: scale(0.96); }
+        .bili-cmt-comment-entry:focus-visible { outline: 2px solid #fb7299; outline-offset: 2px; }
+        .bili-cmt-comment-entry svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
+        .bili-cmt-comment-entry.is-exporting { color: #d63b6b; background: rgba(251, 114, 153, 0.1); border-color: rgba(251, 114, 153, 0.35); }
+        .bili-cmt-comment-entry.bili-cmt-dark { color: #a2a7ae; border-color: #2f3136; }
+        .bili-cmt-comment-entry.bili-cmt-dark:hover { color: #ff85ad; background: rgba(251, 114, 153, 0.16); border-color: rgba(251, 114, 153, 0.38); }
+        .bili-cmt-comment-entry.bili-cmt-dark.is-exporting { color: #ff85ad; background: rgba(251, 114, 153, 0.18); }
+
         /* ========== 降低动效偏好 ========== */
         @media (prefers-reduced-motion: reduce) {
             .bili-cmt-panel,
@@ -1782,10 +1849,70 @@
     }
 
     // ==========================================
-    // 7. Parsing Inputs
+    // 7. Parsing Inputs & Comment Target Resolution
     // ==========================================
     // BV 号为固定 12 位、正文使用 base58 字符集（不含 0 / I / O / l）
     const BVID_PATTERN = /^BV1[1-9A-HJ-NP-Za-km-z]{9}$/;
+
+    const COMMENT_TYPES = {
+        1:  { name: '视频',     kind: 'video' },
+        11: { name: '图文动态', kind: 'dynamic' },
+        12: { name: '专栏',     kind: 'article' },
+        14: { name: '音频',     kind: 'audio' },
+        17: { name: '动态',     kind: 'dynamic' },
+        19: { name: '专题',     kind: 'topic' },
+        33: { name: '课程',     kind: 'cheese' }
+    };
+
+    function getCommentTypeLabel(type) {
+        const n = Number(type);
+        if (COMMENT_TYPES[n]) return COMMENT_TYPES[n].name;
+        return n > 0 ? `类型 ${n}` : '评论区';
+    }
+
+    function getCommentTypeKind(type) {
+        const n = Number(type);
+        return COMMENT_TYPES[n] ? COMMENT_TYPES[n].kind : 'other';
+    }
+
+    function safeAvidToBvid(oid) {
+        if (oid === undefined || oid === null) return '';
+        const s = String(oid).trim();
+        if (!/^\d{1,16}$/.test(s)) return '';
+        try {
+            const n = BigInt(s);
+            if (n <= 0n || n > MAX_CODE) return '';
+            return avid2bvid(n);
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function formatTargetDisplay(type, oid, extra = {}) {
+        const t = Number(type);
+        const oidStr = oid !== undefined && oid !== null ? String(oid).trim() : '';
+        if (t === 1) {
+            const bvid = extra.bvid || safeAvidToBvid(oidStr);
+            return bvid || (oidStr ? `1:${oidStr}` : '');
+        }
+        if (t === 12 && oidStr) return `cv${oidStr}`;
+        if (t === 14 && oidStr) return `au${oidStr}`;
+        if (t > 0 && oidStr) return `${t}:${oidStr}`;
+        return extra.bvid || '';
+    }
+
+    function buildTargetId(type, oid, extra = {}) {
+        const t = Number(type);
+        const oidStr = oid !== undefined && oid !== null ? String(oid).trim() : '';
+        if (t === 1) {
+            return extra.bvid || safeAvidToBvid(oidStr) || (oidStr ? `av${oidStr}` : '');
+        }
+        if (t === 12 && oidStr) return `cv${oidStr}`;
+        if (t === 14 && oidStr) return `au${oidStr}`;
+        if (extra.dynamicId) return `dyn_${extra.dynamicId}`;
+        if (t > 0 && oidStr) return `type${t}_${oidStr}`;
+        return oidStr || 'unknown';
+    }
 
     /**
      * 校验并规范化 BV 号。只把前缀 bv 规范成 BV——BV 号正文大小写敏感，不能整体转换。
@@ -1799,39 +1926,292 @@
         return BVID_PATTERN.test(candidate) ? candidate : null;
     }
 
-    function parseOidInput(input) {
-        input = input.trim();
-        if (!input) return null;
+    /**
+     * 解析任意评论区目标输入：
+     *   - 显式 type:oid（如 17:967717348014293017、11:326122895、12:53918931、type=17,967...）
+     *   - 视频：BV 号、av 号、视频链接、合集/活动页 ?bvid=BV...
+     *   - 动态/图文：t.bilibili.com/<id>、bilibili.com/opus/<id>、dyn<id>、17~20 位动态数字 ID
+     *   - 专栏/音频：bilibili.com/read/cv<id>、cv<id>、bilibili.com/audio/au<id>、au<id>
+     *   - 番剧/影视：bilibili.com/bangumi/play/ep<id>|ss<id>、ep<id>、ss<id>
+     *   - 纯数字（<= MAX_CODE）：按视频 AV 号处理
+     */
+    function parseCommentTarget(input) {
+        if (typeof input !== 'string') return null;
+        const raw = input.trim();
+        if (!raw) return null;
 
-        // 视频链接
-        const bvMatch = input.match(/video\/(bv[0-9a-z]{10})/i);
-        if (bvMatch) {
-            const bvid = normalizeBvid(bvMatch[1]);
-            return bvid ? { oid: bvid2avid(bvid).toString(), bvid: bvid } : null;
-        }
-        const avMatch = input.match(/video\/av(\d+)/i);
-        if (avMatch) {
-            return { oid: avMatch[1], bvid: avid2bvid(BigInt(avMatch[1])) };
-        }
-
-        // 直接输入 BV 号
-        const bvid = normalizeBvid(input);
-        if (bvid) {
-            return { oid: bvid2avid(bvid).toString(), bvid: bvid };
-        }
-
-        // 直接输入 AV 号
-        const avRaw = input.match(/^av(\d+)$/i);
-        if (avRaw && avRaw[1].length <= 18) {
-            return { oid: avRaw[1], bvid: avid2bvid(BigInt(avRaw[1])) };
+        // 1) 显式 type:oid 格式（支持 : ： , 以及可选 type= / oid= 前缀）
+        const explicitMatch = raw.match(/^(?:type\s*[=:]\s*)?(\d{1,3})\s*[:：,]\s*(?:oid\s*=\s*)?(\d{1,20})$/i);
+        if (explicitMatch) {
+            const type = parseInt(explicitMatch[1], 10);
+            const oid = explicitMatch[2];
+            if (!Number.isFinite(type) || type <= 0) return null;
+            const bvid = type === 1 ? safeAvidToBvid(oid) : '';
+            return {
+                type,
+                oid,
+                bvid,
+                targetId: buildTargetId(type, oid, { bvid }),
+                kind: getCommentTypeKind(type),
+                needsResolve: false
+            };
         }
 
-        // 纯数字按 AV 号处理
-        if (/^\d{1,18}$/.test(input)) {
-            return { oid: input, bvid: avid2bvid(BigInt(input)) };
+        // 2) 视频链接（/video/BV... 或 ?bvid=BV...）及 /video/av...
+        const bvUrlMatch = raw.match(/video\/(bv[0-9a-z]{10})/i) || raw.match(/[?&]bvid=(bv[0-9a-z]{10})/i);
+        if (bvUrlMatch) {
+            const bvid = normalizeBvid(bvUrlMatch[1]);
+            if (!bvid) return null;
+            return {
+                type: 1,
+                oid: bvid2avid(bvid).toString(),
+                bvid,
+                targetId: bvid,
+                kind: 'video',
+                needsResolve: false
+            };
+        }
+        const avUrlMatch = raw.match(/video\/av(\d{1,16})/i);
+        if (avUrlMatch) {
+            const bvid = safeAvidToBvid(avUrlMatch[1]);
+            if (!bvid) return null;
+            return {
+                type: 1,
+                oid: avUrlMatch[1],
+                bvid,
+                targetId: bvid,
+                kind: 'video',
+                needsResolve: false
+            };
+        }
+
+        // 3) 直接输入 BV 号
+        const directBvid = normalizeBvid(raw);
+        if (directBvid) {
+            return {
+                type: 1,
+                oid: bvid2avid(directBvid).toString(),
+                bvid: directBvid,
+                targetId: directBvid,
+                kind: 'video',
+                needsResolve: false
+            };
+        }
+
+        // 4) 直接输入 AV 号
+        const avRaw = raw.match(/^av(\d{1,16})$/i);
+        if (avRaw) {
+            const bvid = safeAvidToBvid(avRaw[1]);
+            if (!bvid) return null;
+            return {
+                type: 1,
+                oid: avRaw[1],
+                bvid,
+                targetId: bvid,
+                kind: 'video',
+                needsResolve: false
+            };
+        }
+
+        // 5) 专栏：/read/cv<id>、/read/mobile/<id> 或 cv<id>
+        const cvMatch = raw.match(/read\/mobile\/(\d{1,16})/i) || raw.match(/read\/cv(\d{1,16})/i) || raw.match(/^cv(\d{1,16})$/i);
+        if (cvMatch) {
+            const oid = cvMatch[1];
+            return {
+                type: 12,
+                oid,
+                bvid: '',
+                targetId: `cv${oid}`,
+                kind: 'article',
+                needsResolve: false
+            };
+        }
+
+        // 6) 音频：/audio/au<id> 或 au<id>
+        const auMatch = raw.match(/(?:audio\/|^)au(\d{1,16})/i);
+        if (auMatch) {
+            const oid = auMatch[1];
+            return {
+                type: 14,
+                oid,
+                bvid: '',
+                targetId: `au${oid}`,
+                kind: 'audio',
+                needsResolve: false
+            };
+        }
+
+        // 7) 动态 / Opus 图文：t.bilibili.com/<id>、bilibili.com/opus/<id> 或 dyn<id>
+        const dynMatch = raw.match(/t\.bilibili\.com\/(?:h5\/dynamic\/detail\/)?(\d{10,20})/i)
+            || raw.match(/bilibili\.com\/opus\/(\d{10,20})/i)
+            || raw.match(/^dyn(\d{10,20})$/i);
+        if (dynMatch) {
+            const dynamicId = dynMatch[1];
+            return {
+                type: null,
+                oid: null,
+                bvid: '',
+                dynamicId,
+                targetId: `dyn_${dynamicId}`,
+                kind: 'dynamic',
+                needsResolve: true
+            };
+        }
+
+        // 8) 番剧 / 影视：/bangumi/play/ep<id> | ss<id> 或 ep<id> | ss<id>
+        const epMatch = raw.match(/(?:bangumi\/play\/|^)ep(\d{1,12})/i);
+        if (epMatch) {
+            const epId = epMatch[1];
+            return {
+                type: 1,
+                oid: null,
+                bvid: '',
+                epId,
+                targetId: `ep${epId}`,
+                kind: 'bangumi',
+                needsResolve: true
+            };
+        }
+        const ssMatch = raw.match(/(?:bangumi\/play\/|^)ss(\d{1,12})/i);
+        if (ssMatch) {
+            const seasonId = ssMatch[1];
+            return {
+                type: 1,
+                oid: null,
+                bvid: '',
+                seasonId,
+                targetId: `ss${seasonId}`,
+                kind: 'bangumi',
+                needsResolve: true
+            };
+        }
+
+        // 9) 纯数字：优先按合法 AV 号处理；超长 17~20 位数字按动态 ID 处理
+        if (/^\d{1,20}$/.test(raw)) {
+            const bvid = safeAvidToBvid(raw);
+            if (bvid) {
+                return {
+                    type: 1,
+                    oid: raw,
+                    bvid,
+                    targetId: bvid,
+                    kind: 'video',
+                    needsResolve: false
+                };
+            }
+            if (raw.length >= 17) {
+                return {
+                    type: null,
+                    oid: null,
+                    bvid: '',
+                    dynamicId: raw,
+                    targetId: `dyn_${raw}`,
+                    kind: 'dynamic',
+                    needsResolve: true
+                };
+            }
         }
 
         return null;
+    }
+
+    function parseOidInput(input) {
+        const res = parseCommentTarget(input);
+        if (res && res.type === 1 && res.oid && res.bvid) {
+            return { oid: res.oid, bvid: res.bvid };
+        }
+        return null;
+    }
+
+    /**
+     * 解析需要额外元信息的目标（动态 / Opus / 番剧分集），拿到真实评论区 type 与 oid。
+     */
+    async function resolveCommentTarget(parsed, { signal = null } = {}) {
+        if (!parsed || !parsed.needsResolve) return parsed;
+
+        if (parsed.dynamicId) {
+            // 优先复用当前页面的 __INITIAL_STATE__.detail（免去一次额外请求）
+            const stateDetail = (typeof window !== 'undefined' && window.__INITIAL_STATE__)
+                ? window.__INITIAL_STATE__.detail
+                : null;
+            const localBasic = stateDetail && stateDetail.id_str === parsed.dynamicId
+                ? (stateDetail.basic || (stateDetail.item && stateDetail.item.basic))
+                : null;
+
+            let basic = localBasic;
+            let dynTitle = (localBasic && localBasic.title) || '';
+
+            if (!basic || !basic.comment_type || !basic.comment_id_str) {
+                const data = await apiGet('/x/polymer/web-dynamic/v1/detail', {
+                    id: parsed.dynamicId,
+                    features: 'itemOpusStyle'
+                }, { signal });
+                const item = data && data.item;
+                basic = item && item.basic;
+                const major = item && item.modules && item.modules.module_dynamic && item.modules.module_dynamic.major;
+                dynTitle = (basic && basic.title)
+                    || (major && major.opus && major.opus.title)
+                    || (major && major.archive && major.archive.title)
+                    || (major && major.article && major.article.title)
+                    || '';
+            }
+
+            const type = basic ? Number(basic.comment_type) : 0;
+            const oid = basic && basic.comment_id_str !== undefined && basic.comment_id_str !== null
+                ? String(basic.comment_id_str).trim()
+                : '';
+
+            if (!type || !/^\d+$/.test(oid)) {
+                throw new ApiError('无法从动态详情解析评论区参数，该动态可能不存在或不支持评论');
+            }
+
+            const bvid = type === 1 ? safeAvidToBvid(oid) : '';
+            return {
+                ...parsed,
+                type,
+                oid,
+                bvid,
+                targetId: buildTargetId(type, oid, { bvid, dynamicId: parsed.dynamicId }),
+                kind: getCommentTypeKind(type),
+                title: dynTitle,
+                needsResolve: false
+            };
+        }
+
+        if (parsed.epId || parsed.seasonId) {
+            const params = parsed.epId ? { ep_id: parsed.epId } : { season_id: parsed.seasonId };
+            const data = await apiGet('/pgc/view/web/season', params, { signal });
+            const episodes = [];
+            if (Array.isArray(data.episodes)) episodes.push(...data.episodes);
+            if (Array.isArray(data.section)) {
+                for (const sec of data.section) {
+                    if (sec && Array.isArray(sec.episodes)) episodes.push(...sec.episodes);
+                }
+            }
+            const matchedEp = parsed.epId
+                ? episodes.find(ep => String(ep && ep.id) === String(parsed.epId))
+                : episodes[0];
+
+            if (!matchedEp || !matchedEp.aid) {
+                throw new ApiError('未能找到对应番剧分集的评论区信息');
+            }
+
+            const oid = String(matchedEp.aid);
+            const bvid = matchedEp.bvid || safeAvidToBvid(oid);
+            const title = matchedEp.share_copy || matchedEp.long_title || matchedEp.title || data.title || '';
+            return {
+                ...parsed,
+                type: 1,
+                oid,
+                bvid,
+                targetId: bvid || `ep${matchedEp.id}`,
+                kind: 'bangumi',
+                title,
+                needsResolve: false
+            };
+        }
+
+        return parsed;
     }
 
     function parseMidInput(input) {
@@ -1859,47 +2239,269 @@
         return Math.min(max, Math.max(min, n));
     }
 
+    function readBiliCommentsTarget(bc) {
+        if (!bc) return null;
+
+        const propType = (bc.type !== undefined && bc.type !== null) ? Number(bc.type) : 0;
+        const propOid = (bc.oid !== undefined && bc.oid !== null) ? String(bc.oid).trim() : '';
+        if (propType > 0 && /^\d+$/.test(propOid)) {
+            return { type: propType, oid: propOid };
+        }
+
+        const rawParams = (typeof bc.getAttribute === 'function' ? bc.getAttribute('data-params') : '')
+            || (typeof bc.params === 'string' ? bc.params : '');
+        if (rawParams) {
+            const m = String(rawParams).match(/^\s*(\d+)\s*,\s*(\d+)\s*$/);
+            if (m && Number(m[1]) > 0) {
+                return { type: Number(m[1]), oid: m[2] };
+            }
+        }
+
+        const sr = bc.shadowRoot;
+        const thread = sr && typeof sr.querySelector === 'function'
+            ? sr.querySelector('bili-comment-thread-renderer')
+            : null;
+        const data = thread && thread.data;
+        if (data) {
+            const tType = Number(data.type);
+            const tOid = (data.oid_str !== undefined && data.oid_str !== null)
+                ? String(data.oid_str).trim()
+                : ((data.oid !== undefined && data.oid !== null) ? String(data.oid).trim() : '');
+            if (tType > 0 && /^\d+$/.test(tOid)) {
+                return { type: tType, oid: tOid };
+            }
+        }
+
+        return null;
+    }
+
     function getPageContext() {
-        const url = window.location.href;
+        const url = window.location.href || '';
         let bvid = '';
         let avid = '';
         let mid = '';
+        let type = 0;
+        let oid = '';
+        let display = '';
+        let kind = '';
+        let dynamicId = '';
+        let epId = '';
+        let seasonId = '';
+        let title = '';
 
-        const bvMatch = url.match(/video\/(bv[0-9a-z]{10})/i);
-        const avMatch = url.match(/video\/av(\d+)/i);
+        const bvMatch = url.match(/video\/(bv[0-9a-z]{10})/i) || url.match(/[?&]bvid=(bv[0-9a-z]{10})/i);
+        const avMatch = url.match(/video\/av(\d{1,16})/i);
         const spaceMatch = url.match(/space\.bilibili\.com\/(\d+)/i);
-
-        if (bvMatch) {
-            bvid = normalizeBvid(bvMatch[1]) || '';
-        } else if (avMatch) {
-            avid = avMatch[1];
-            bvid = avid2bvid(BigInt(avid));
-        }
+        const opusMatch = url.match(/bilibili\.com\/opus\/(\d{10,20})/i);
+        const tDynMatch = url.match(/t\.bilibili\.com\/(?:h5\/dynamic\/detail\/)?(\d{10,20})/i);
+        const cvMatch = url.match(/read\/mobile\/(\d{1,16})/i) || url.match(/read\/cv(\d{1,16})/i);
+        const auMatch = url.match(/audio\/au(\d{1,16})/i);
+        const epMatch = url.match(/bangumi\/play\/ep(\d{1,12})/i);
+        const ssMatch = url.match(/bangumi\/play\/ss(\d{1,12})/i);
 
         if (spaceMatch) {
             mid = spaceMatch[1];
         }
 
-        // Fallbacks from global variables
-        if (!bvid && window.bvid) bvid = window.bvid;
-        if (!avid && window.aid) {
-            avid = window.aid.toString();
-            bvid = avid2bvid(BigInt(avid));
+        if (bvMatch) {
+            bvid = normalizeBvid(bvMatch[1]) || '';
+            if (bvid) {
+                avid = bvid2avid(bvid).toString();
+                oid = avid;
+                type = 1;
+                display = bvid;
+                kind = 'video';
+            }
+        } else if (avMatch) {
+            avid = avMatch[1];
+            bvid = safeAvidToBvid(avid);
+            oid = avid;
+            type = 1;
+            display = bvid || `1:${avid}`;
+            kind = 'video';
+        } else if (opusMatch || tDynMatch) {
+            dynamicId = (opusMatch || tDynMatch)[1];
+            kind = 'dynamic';
+            const stateDetail = window.__INITIAL_STATE__ && window.__INITIAL_STATE__.detail;
+            const basic = stateDetail && (stateDetail.basic || (stateDetail.item && stateDetail.item.basic));
+            if (basic && basic.comment_type && basic.comment_id_str) {
+                type = Number(basic.comment_type);
+                oid = String(basic.comment_id_str).trim();
+                bvid = type === 1 ? safeAvidToBvid(oid) : '';
+                if (bvid) avid = oid;
+                display = formatTargetDisplay(type, oid, { bvid });
+                kind = getCommentTypeKind(type);
+                title = basic.title || '';
+            } else {
+                const bcs = (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function')
+                    ? document.querySelectorAll('bili-comments')
+                    : [];
+                const bcTarget = (bcs && bcs.length === 1) ? readBiliCommentsTarget(bcs[0]) : null;
+                if (bcTarget) {
+                    type = bcTarget.type;
+                    oid = bcTarget.oid;
+                    bvid = type === 1 ? safeAvidToBvid(oid) : '';
+                    if (bvid) avid = oid;
+                    display = formatTargetDisplay(type, oid, { bvid });
+                    kind = getCommentTypeKind(type);
+                } else {
+                    display = url.split('?')[0].split('#')[0];
+                }
+            }
+        } else if (cvMatch) {
+            type = 12;
+            oid = cvMatch[1];
+            display = `cv${oid}`;
+            kind = 'article';
+        } else if (auMatch) {
+            type = 14;
+            oid = auMatch[1];
+            display = `au${oid}`;
+            kind = 'audio';
+        } else if (epMatch || ssMatch) {
+            kind = 'bangumi';
+            if (epMatch) epId = epMatch[1];
+            if (ssMatch) seasonId = ssMatch[1];
+
+            const stateEp = window.__INITIAL_STATE__ && window.__INITIAL_STATE__.epInfo;
+            const bcs = (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function')
+                ? document.querySelectorAll('bili-comments')
+                : [];
+            const bcTarget = (bcs && bcs.length === 1) ? readBiliCommentsTarget(bcs[0]) : null;
+
+            if (bcTarget && bcTarget.type === 1) {
+                type = 1;
+                oid = bcTarget.oid;
+                avid = oid;
+                bvid = safeAvidToBvid(oid);
+                display = bvid || `1:${oid}`;
+            } else if (stateEp && stateEp.aid) {
+                type = 1;
+                oid = String(stateEp.aid);
+                avid = oid;
+                bvid = stateEp.bvid || safeAvidToBvid(oid);
+                display = bvid || `1:${oid}`;
+            } else {
+                type = 1;
+                display = epId ? `ep${epId}` : `ss${seasonId}`;
+            }
         }
 
-        return { bvid, avid, mid };
+        // Fallbacks from global variables (video pages where URL might be canonicalized differently)
+        if (!display && !bvid && window.bvid) {
+            bvid = normalizeBvid(String(window.bvid)) || '';
+            if (bvid) {
+                type = 1;
+                oid = bvid2avid(bvid).toString();
+                avid = oid;
+                display = bvid;
+                kind = 'video';
+            }
+        }
+        if (!display && !avid && window.aid) {
+            avid = String(window.aid);
+            bvid = safeAvidToBvid(avid);
+            type = 1;
+            oid = avid;
+            display = bvid || `1:${avid}`;
+            kind = 'video';
+        }
+
+        // Generic fallback: 任意单评论区页面直接从页面唯一的 <bili-comments> 读取 type 与 oid
+        if (!display && typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+            const bcs = document.querySelectorAll('bili-comments');
+            if (bcs && bcs.length === 1) {
+                const bcTarget = readBiliCommentsTarget(bcs[0]);
+                if (bcTarget) {
+                    type = bcTarget.type;
+                    oid = bcTarget.oid;
+                    bvid = type === 1 ? safeAvidToBvid(oid) : '';
+                    if (bvid) avid = oid;
+                    display = formatTargetDisplay(type, oid, { bvid });
+                    kind = getCommentTypeKind(type);
+                }
+            }
+        }
+
+        return { bvid, avid, mid, type, oid, display, kind, dynamicId, epId, seasonId, title };
+    }
+
+    function getCleanedDocumentTitle() {
+        return (document.title || '')
+            .replace(/[-_]\s*哔哩哔哩.*$/i, '')
+            .replace(/_bilibili.*$/i, '')
+            .trim();
+    }
+
+    function trimTitle(str, maxLen = 40) {
+        const clean = String(str || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return '';
+        return clean.length > maxLen ? clean.slice(0, maxLen) : clean;
+    }
+
+    function isSamePageTarget(target, ctx) {
+        if (!target || !ctx) return false;
+        if (target.oid && ctx.oid && String(target.oid) === String(ctx.oid)) {
+            if (!target.type || !ctx.type || Number(target.type) === Number(ctx.type)) return true;
+        }
+        if (target.dynamicId && ctx.dynamicId && target.dynamicId === ctx.dynamicId) return true;
+        if (target.epId && ctx.epId && target.epId === ctx.epId) return true;
+        if (target.seasonId && ctx.seasonId && target.seasonId === ctx.seasonId) return true;
+        return false;
+    }
+
+    function getTargetTitle(target = {}, sourceEl = null) {
+        if (target && target.title) {
+            const t = trimTitle(target.title);
+            if (t) return t;
+        }
+
+        // 1) 若来自动态流卡片内部的 <bili-comments>，直接从卡片提取 UP 主与正文摘要
+        const dynCard = sourceEl && typeof sourceEl.closest === 'function'
+            ? sourceEl.closest('.bili-dyn-item')
+            : null;
+        if (dynCard && typeof dynCard.querySelector === 'function') {
+            const authorEl = dynCard.querySelector('.bili-dyn-title__text');
+            const contentEl = dynCard.querySelector('.opus-module-title__text, .bili-rich-text__content, .bili-dyn-card-video__title');
+            const author = authorEl ? trimTitle(authorEl.innerText || authorEl.textContent, 14) : '';
+            const snippet = contentEl ? trimTitle(contentEl.innerText || contentEl.textContent, 24) : '';
+            const combined = [author, snippet].filter(Boolean).join('_');
+            if (combined) return trimTitle(combined);
+        }
+
+        // 2) 若导出目标与当前页面一致，则从页面标题节点 / document.title 提取
+        const ctx = getPageContext();
+        const matchesCurrentPage = !target || (!target.oid && !target.dynamicId && !target.epId && !target.seasonId) || isSamePageTarget(target, ctx);
+        if (matchesCurrentPage) {
+            if (ctx.title) {
+                const t = trimTitle(ctx.title);
+                if (t) return t;
+            }
+            const selectors = [
+                '.video-title',
+                '.tit',
+                '.video-title-item',
+                '.opus-module-title__text',
+                '.bili-opus-view__title',
+                '.title-container .title',
+                'h1'
+            ];
+            for (const sel of selectors) {
+                const el = document.querySelector(sel);
+                const text = el ? (el.innerText || el.textContent || '') : '';
+                const t = trimTitle(text);
+                if (t) return t;
+            }
+            const docTitle = trimTitle(getCleanedDocumentTitle());
+            if (docTitle) return docTitle;
+        }
+
+        const label = getCommentTypeLabel(target && target.type);
+        return `B站${label}`;
     }
 
     function getVideoTitle() {
-        let title = '';
-        const titleEl = document.querySelector('.video-title') || document.querySelector('.tit') || document.querySelector('.video-title-item');
-        if (titleEl) {
-            title = titleEl.innerText.trim();
-        }
-        if (!title) {
-            title = document.title.replace(/_哔哩哔哩_bilibili.*/, '').trim();
-        }
-        return title || 'B站视频';
+        return getTargetTitle({ type: 1 });
     }
 
     function getUpName() {
@@ -2028,7 +2630,7 @@
         };
     }
 
-    function mapReplyItem(item, bvid) {
+    function mapReplyItem(item, targetId, targetOid = null) {
         let picURLs = '';
         if (item.content && item.content.pictures) {
             picURLs = item.content.pictures.map(p => p.img_src).join(';') + (item.content.pictures.length > 0 ? ';' : '');
@@ -2039,14 +2641,17 @@
             location = item.reply_control.location.replace('IP属地：', '');
         }
 
+        const safeOid = item.oid_str
+            || (targetOid !== undefined && targetOid !== null ? String(targetOid) : item.oid);
+
         return {
-            bvid: bvid,
+            bvid: targetId,
             upname: item.member ? item.member.uname : '',
             sex: item.member ? item.member.sex : '保密',
             content: item.content ? item.content.message : '',
             pictures: picURLs,
             rpid: item.rpid,
-            oid: item.oid,
+            oid: safeOid,
             mid: item.mid,
             parent: item.parent || 0,
             fans_grade: item.fansgrade || 0,
@@ -2094,8 +2699,11 @@
         if (el) el.innerText = text;
     }
 
-    async function exportVideoComments(oid, bvid, mode, includeSub, limit, options = {}) {
+    async function exportVideoComments(oid, targetId, mode, includeSub, limit, options = {}) {
         const signal = options.signal || null;
+        const commentType = Number(options.type) || 1;
+        const oidStr = String(oid);
+        const typeLabel = getCommentTypeLabel(commentType);
         const allComments = [];
         const rpidMap = new Set();     // rpid 本身是数字，用 Set<number> 省掉每条两次字符串转换
         const stats = createEmptyStats();
@@ -2125,7 +2733,7 @@
 
                 let data;
                 try {
-                    data = await fetchSubCommentsPage(oid, floor.rpid, subPage, signal);
+                    data = await fetchSubCommentsPage(oidStr, floor.rpid, subPage, signal, commentType);
                 } catch (e) {
                     if (isAbortError(e) || cancelled()) break;
                     failedFloors.push(String(floor.rpid));
@@ -2156,7 +2764,7 @@
             const rpid = Number(item.rpid);
             if (!rpid || rpidMap.has(rpid)) return false;
             rpidMap.add(rpid);
-            const mapped = mapReplyItem(item, bvid);
+            const mapped = mapReplyItem(item, targetId, oidStr);
             allComments.push(mapped);
             if (isSub) stats.sub++; else stats.main++;
             updateStats(stats, mapped);
@@ -2172,11 +2780,11 @@
 
         while (!cancelled()) {
             round++;
-            log(`正在抓取视频 ${bvid} 的主评论第 ${round} 页...`, 'info');
+            log(`正在抓取${typeLabel} ${targetId} 的主评论第 ${round} 页...`, 'info');
 
             let page;
             try {
-                page = await fetchCommentsPage(oid, mode, paginationStr, signal);
+                page = await fetchCommentsPage(oidStr, mode, paginationStr, signal, commentType);
             } catch (e) {
                 if (isAbortError(e) || cancelled()) break;
                 log(`请求第 ${round} 页主评论失败：${e.message}`, 'error');
@@ -2188,7 +2796,7 @@
                 // 否则强行使用会让进度条永远停在某个百分比
                 if (includeSub) {
                     expected = page.cursor.all_count || 0;
-                    log(`该视频评论区约 ${expected} 条（含楼中楼）。`, 'info');
+                    log(`该${typeLabel}评论区约 ${expected} 条（含楼中楼）。`, 'info');
                 } else {
                     log('未勾选楼中楼：接口只提供含子评论的总数，进度以已抓取条数显示。', 'info');
                 }
@@ -2565,13 +3173,64 @@
     // ==========================================
     // 10. UI Generation & Control
     // ==========================================
-    const SCRIPT_VERSION = '0.5.4';
+    const SCRIPT_VERSION = '0.6.0';
     const ENTRY_BTN_ID = 'bili-cmt-entry';
     const SETTINGS_KEY = 'biliCmtExporter.settings.v1';
 
     const ENTRY_ICON_SVG = '<svg viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M7.75 4.5H20.25A4.75 4.75 0 0 1 25 9.25V14.25A4.75 4.75 0 0 1 20.25 19H10.4L5.35 23.55C4.72 24.12 3.75 23.67 3.75 22.82V9.25A4.75 4.75 0 0 1 7.75 4.5ZM13.1 8.5h1.8v4.4l2.5-2.5 1.3 1.3-4.7 4.7-4.7-4.7 1.3-1.3 2.5 2.5V8.5Z"></path></svg>';
     const CLOSE_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
     const DOWNLOAD_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
+
+    const BCE_SHADOW_CSS = `
+        .bce-comment-entry {
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 28px;
+            padding: 0 10px;
+            border: 1px solid var(--line_regular, #e3e5e7);
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text2, #61666d);
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1;
+            font-family: ${BCE_FONT};
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+        }
+        .bce-comment-entry:hover {
+            color: var(--brand_pink, #fb7299);
+            background: rgba(251, 114, 153, 0.1);
+            border-color: rgba(251, 114, 153, 0.35);
+        }
+        .bce-comment-entry:active { transform: scale(0.96); }
+        .bce-comment-entry:focus-visible { outline: 2px solid var(--brand_pink, #fb7299); outline-offset: 2px; }
+        .bce-comment-entry svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
+        .bce-comment-entry.is-exporting {
+            color: #d63b6b;
+            background: rgba(251, 114, 153, 0.12);
+            border-color: rgba(251, 114, 153, 0.4);
+        }
+        .bce-comment-entry.bce-dark {
+            color: #a2a7ae;
+            border-color: #2f3136;
+        }
+        .bce-comment-entry.bce-dark:hover {
+            color: #ff85ad;
+            background: rgba(251, 114, 153, 0.16);
+            border-color: rgba(251, 114, 153, 0.38);
+        }
+        .bce-comment-entry.bce-dark.is-exporting {
+            color: #ff85ad;
+            background: rgba(251, 114, 153, 0.18);
+        }
+    `;
 
     const VIDEO_ENTRY_HOSTS = [
         '.video-toolbar-container-main .video-toolbar-left-main',
@@ -2615,12 +3274,43 @@
         setTimeout(dismiss, duration);
     }
 
+    function getAllCommentEntryButtons() {
+        const list = [];
+        if (typeof document.querySelectorAll === 'function') {
+            const lightBtns = document.querySelectorAll('[data-bce-comment-entry="1"]');
+            for (const el of lightBtns) list.push(el);
+            const bcs = document.querySelectorAll('bili-comments');
+            for (const bc of bcs) {
+                const hdr = bc && bc.shadowRoot && bc.shadowRoot.querySelector('bili-comments-header-renderer');
+                const sr = hdr && hdr.shadowRoot;
+                if (!sr) continue;
+                const navbar = sr.querySelector('#navbar');
+                if (navbar && navbar.children) {
+                    for (const child of navbar.children) {
+                        if (child && typeof child.getAttribute === 'function' && child.getAttribute('data-bce-comment-entry') === '1') {
+                            list.push(child);
+                        }
+                    }
+                }
+            }
+        }
+        return list;
+    }
+
     function setEntryExporting(active) {
+        const isOn = !!active;
+        const text = isOn ? '导出中…' : '导出评论';
         const btn = document.getElementById(ENTRY_BTN_ID);
-        if (!btn) return;
-        btn.classList.toggle('is-exporting', !!active);
-        const label = btn.querySelector('span');
-        if (label) label.textContent = active ? '导出中…' : '导出评论';
+        if (btn) {
+            btn.classList.toggle('is-exporting', isOn);
+            const label = btn.querySelector('span');
+            if (label) label.textContent = text;
+        }
+        for (const cbtn of getAllCommentEntryButtons()) {
+            cbtn.classList.toggle('is-exporting', isOn);
+            const span = cbtn.querySelector && cbtn.querySelector('span');
+            if (span) span.textContent = text;
+        }
     }
 
     function syncInputActions() {
@@ -2629,7 +3319,7 @@
         const midEl = document.getElementById('up-mid');
 
         const pairs = [
-            { input: bvidEl, current: ctx.bvid, quickId: 'bili-cmt-fill-bvid' },
+            { input: bvidEl, current: ctx.display || ctx.bvid, quickId: 'bili-cmt-fill-bvid' },
             { input: midEl, current: ctx.mid, quickId: 'bili-cmt-fill-mid' }
         ];
         pairs.forEach(({ input, current, quickId }) => {
@@ -2644,6 +3334,21 @@
                 quickBtn.hidden = !showQuick;
             }
         });
+
+        const pillEl = document.getElementById('bili-cmt-target-pill');
+        if (pillEl && bvidEl) {
+            const val = (bvidEl.value || '').trim();
+            const parsed = val ? parseCommentTarget(val) : null;
+            if (!parsed) {
+                pillEl.hidden = true;
+                pillEl.textContent = '';
+            } else {
+                let label = parsed.kind === 'bangumi' ? '番剧' : getCommentTypeLabel(parsed.type);
+                if (!parsed.type && parsed.kind === 'dynamic') label = '动态';
+                pillEl.textContent = label;
+                pillEl.hidden = false;
+            }
+        }
     }
 
     function flagInvalid(inputEl, message) {
@@ -2677,6 +3382,10 @@
         targets.forEach(el => {
             if (el) el.classList.toggle('bili-cmt-dark', dark);
         });
+        for (const cbtn of getAllCommentEntryButtons()) {
+            const isShadow = cbtn.classList && String(cbtn.className).includes('bce-comment-entry');
+            cbtn.classList.toggle(isShadow ? 'bce-dark' : 'bili-cmt-dark', dark);
+        }
     }
 
     function watchThemeChanges() {
@@ -3066,6 +3775,193 @@
         watchdogDeadline = 0;
     }
 
+    // ---------- 全站评论区内置导出入口（<bili-comments> Shadow DOM + 旧版兜底） ----------
+    let commentScanTimer = null;
+    let commentClickTimer = null;
+    let commentClickHooked = false;
+    let selectedTargetContext = null;
+
+    function openPanelForTarget(target = {}) {
+        togglePanel(true);
+        const bvidInput = document.getElementById('video-bvid');
+        if (bvidInput && target && target.display) {
+            bvidInput.value = target.display;
+            bvidTouched = true;
+            selectedTargetContext = {
+                display: target.display,
+                type: target.type || 0,
+                oid: target.oid ? String(target.oid) : '',
+                bvid: target.bvid || '',
+                title: target.title || '',
+                sourceEl: target.sourceEl || null
+            };
+        }
+        switchTab('video');
+        syncInputActions();
+    }
+
+    function hasChildAttr(parent, attr, val) {
+        if (!parent || !parent.children) return false;
+        for (const child of parent.children) {
+            if (child && typeof child.getAttribute === 'function' && child.getAttribute(attr) === val) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function injectBiliCommentsEntry(bc) {
+        if (!bc || pageLoadStamp < 0 || isHostHydrating(bc)) return false;
+        const srRoot = bc.shadowRoot;
+        const hdr = srRoot && typeof srRoot.querySelector === 'function'
+            ? srRoot.querySelector('bili-comments-header-renderer')
+            : null;
+        const hdrRoot = hdr && hdr.shadowRoot;
+        const navbar = hdrRoot && typeof hdrRoot.querySelector === 'function'
+            ? hdrRoot.querySelector('#navbar')
+            : null;
+        if (!navbar) return false;
+
+        if (hasChildAttr(navbar, 'data-bce-comment-entry', '1')) return false;
+
+        if (!hasChildAttr(hdrRoot, 'data-bce-shadow-style', '1')) {
+            const styleEl = document.createElement('style');
+            styleEl.setAttribute('data-bce-shadow-style', '1');
+            styleEl.textContent = BCE_SHADOW_CSS;
+            hdrRoot.appendChild(styleEl);
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bce-comment-entry'
+            + (isPageDark() ? ' bce-dark' : '')
+            + (isExporting ? ' is-exporting' : '');
+        btn.setAttribute('data-bce-comment-entry', '1');
+        btn.setAttribute('aria-label', '导出该评论区');
+        btn.title = '导出该评论区';
+        btn.innerHTML = ENTRY_ICON_SVG + `<span>${isExporting ? '导出中…' : '导出评论'}</span>`;
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const target = readBiliCommentsTarget(bc);
+            const ctx = getPageContext();
+            if (target) {
+                const bvid = target.type === 1 ? safeAvidToBvid(target.oid) : '';
+                const display = formatTargetDisplay(target.type, target.oid, { bvid });
+                const title = getTargetTitle({
+                    type: target.type,
+                    oid: target.oid,
+                    bvid,
+                    title: (ctx.title && isSamePageTarget(target, ctx)) ? ctx.title : ''
+                }, bc);
+                openPanelForTarget({ type: target.type, oid: target.oid, bvid, display, title, sourceEl: bc });
+            } else {
+                openPanelForTarget({
+                    type: ctx.type,
+                    oid: ctx.oid,
+                    bvid: ctx.bvid,
+                    display: ctx.display || ctx.bvid || '',
+                    title: ctx.title || '',
+                    sourceEl: bc
+                });
+            }
+        });
+
+        navbar.appendChild(btn);
+        return true;
+    }
+
+    function injectLegacyCommentEntry() {
+        if (pageLoadStamp < 0) return false;
+        const selectors = ['.reply-navigation .nav-bar', '.bb-comment .comment-header'];
+        for (const sel of selectors) {
+            const host = document.querySelector(sel);
+            if (!host || !host.isConnected || !host.childElementCount) continue;
+            if (isHostHydrating(host)) continue;
+            if (hasChildAttr(host, 'data-bce-comment-entry', '1')) return false;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'bili-cmt-comment-entry'
+                + (isPageDark() ? ' bili-cmt-dark' : '')
+                + (isExporting ? ' is-exporting' : '');
+            btn.setAttribute('data-bce-comment-entry', '1');
+            btn.setAttribute('aria-label', '导出该评论区');
+            btn.title = '导出该评论区';
+            btn.innerHTML = ENTRY_ICON_SVG + `<span>${isExporting ? '导出中…' : '导出评论'}</span>`;
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const ctx = getPageContext();
+                openPanelForTarget({
+                    type: ctx.type,
+                    oid: ctx.oid,
+                    bvid: ctx.bvid,
+                    display: ctx.display || ctx.bvid || '',
+                    title: ctx.title || '',
+                    sourceEl: host
+                });
+            });
+            host.appendChild(btn);
+            return true;
+        }
+        return false;
+    }
+
+    function scanCommentSectionEntries() {
+        if (typeof document.querySelectorAll !== 'function') return 0;
+        const bcs = document.querySelectorAll('bili-comments');
+        let injectedCount = 0;
+        if (bcs && bcs.length > 0) {
+            for (const bc of bcs) {
+                try {
+                    if (injectBiliCommentsEntry(bc)) injectedCount++;
+                } catch (e) { /* 不污染宿主组件 */ }
+            }
+            return injectedCount;
+        }
+        try {
+            if (injectLegacyCommentEntry()) injectedCount++;
+        } catch (e) { /* 忽略 */ }
+        return injectedCount;
+    }
+
+    function startCommentScanner() {
+        if (!commentClickHooked && typeof document.addEventListener === 'function') {
+            commentClickHooked = true;
+            document.addEventListener('click', (e) => {
+                const t = e && e.target;
+                if (!t || typeof t.closest !== 'function') return;
+                if (t.closest('.bili-dyn-action, [data-type="comment"], .comment-btn, .reply-btn')) {
+                    if (commentClickTimer) clearTimeout(commentClickTimer);
+                    commentClickTimer = setTimeout(() => {
+                        commentClickTimer = null;
+                        try { scanCommentSectionEntries(); } catch (err) { /* 忽略 */ }
+                    }, 450);
+                }
+            }, true);
+        }
+        if (commentScanTimer) return;
+        commentScanTimer = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            try { scanCommentSectionEntries(); } catch (e) { /* 忽略 */ }
+        }, 1200);
+        if (commentScanTimer && typeof commentScanTimer.unref === 'function') {
+            commentScanTimer.unref();
+        }
+    }
+
+    function stopCommentScanner() {
+        if (commentScanTimer) {
+            clearInterval(commentScanTimer);
+            commentScanTimer = null;
+        }
+        if (commentClickTimer) {
+            clearTimeout(commentClickTimer);
+            commentClickTimer = null;
+        }
+    }
+
     // ---------- 面板构建 ----------
     function buildToastContainer() {
         if (document.getElementById('bili-cmt-toast-container')) return;
@@ -3089,7 +3985,7 @@
                     <div class="bili-cmt-brand-mark">${ENTRY_ICON_SVG}</div>
                     <div class="bili-cmt-title-area">
                         <h3>评论区导出 <span class="bili-cmt-ver">v${SCRIPT_VERSION}</span></h3>
-                        <span class="bili-cmt-subtitle">单视频抓取 · UP 主批量导出</span>
+                        <span class="bili-cmt-subtitle">全站评论区抓取 · UP 主批量导出</span>
                     </div>
                 </div>
                 <button id="bili-cmt-close-btn" class="bili-cmt-icon-btn" aria-label="关闭面板" title="关闭面板 (Esc)">
@@ -3098,18 +3994,21 @@
             </div>
             <div class="bili-cmt-body" id="bili-cmt-body">
                 <div class="bili-cmt-tabs" role="tablist" aria-label="导出模式">
-                    <div class="bili-cmt-tab active" role="tab" tabindex="0" aria-selected="true" data-tab="video">视频导出</div>
+                    <div class="bili-cmt-tab active" role="tab" tabindex="0" aria-selected="true" data-tab="video">评论导出</div>
                     <div class="bili-cmt-tab" role="tab" tabindex="0" aria-selected="false" data-tab="up">UP主批量</div>
                 </div>
 
                 <div class="bili-cmt-tab-content active" id="tab-video">
                     <div class="bili-cmt-form-group">
                         <div class="bili-cmt-label-row">
-                            <label for="video-bvid">视频 BV 号 / 链接</label>
-                            <button type="button" id="bili-cmt-fill-bvid" class="bili-cmt-quick-fill" hidden>填入当前视频</button>
+                            <div class="bili-cmt-label-group">
+                                <label for="video-bvid">评论区链接 / ID</label>
+                                <span id="bili-cmt-target-pill" class="bili-cmt-target-pill" hidden></span>
+                            </div>
+                            <button type="button" id="bili-cmt-fill-bvid" class="bili-cmt-quick-fill" hidden>填入当前页面</button>
                         </div>
                         <div class="bili-cmt-input-wrap has-clear">
-                            <input type="text" id="video-bvid" placeholder="例如: BV1xxxxxxxxx 或粘贴视频链接" />
+                            <input type="text" id="video-bvid" placeholder="BV / 动态 / 图文 / 专栏 / 番剧链接，或 type:oid" />
                             <button type="button" class="bili-cmt-input-clear" data-clear-for="video-bvid" aria-label="清空输入" title="清空">${CLEAR_ICON_SVG}</button>
                         </div>
                     </div>
@@ -3417,7 +4316,13 @@
 
         const bvidInput = document.getElementById('video-bvid');
         const midInput = document.getElementById('up-mid');
-        bvidInput.addEventListener('input', () => { bvidTouched = true; syncInputActions(); });
+        bvidInput.addEventListener('input', () => {
+            bvidTouched = true;
+            if (selectedTargetContext && bvidInput.value.trim() !== selectedTargetContext.display) {
+                selectedTargetContext = null;
+            }
+            syncInputActions();
+        });
         midInput.addEventListener('input', () => { midTouched = true; syncInputActions(); });
         bvidInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') document.getElementById('video-start-btn').click();
@@ -3432,7 +4337,10 @@
                 const target = document.getElementById(targetId);
                 if (!target) return;
                 target.value = '';
-                if (targetId === 'video-bvid') bvidTouched = true;
+                if (targetId === 'video-bvid') {
+                    bvidTouched = true;
+                    selectedTargetContext = null;
+                }
                 if (targetId === 'up-mid') midTouched = true;
                 syncInputActions();
                 target.focus();
@@ -3443,9 +4351,11 @@
         if (fillBvidBtn) {
             fillBvidBtn.addEventListener('click', () => {
                 const ctx = getPageContext();
-                if (!ctx.bvid) return;
-                bvidInput.value = ctx.bvid;
+                const currentVal = ctx.display || ctx.bvid;
+                if (!currentVal) return;
+                bvidInput.value = currentVal;
                 bvidTouched = false;
+                selectedTargetContext = null;
                 syncInputActions();
                 bvidInput.focus();
             });
@@ -3462,12 +4372,13 @@
             });
         }
 
-        // ---------- 视频导出 ----------
+        // ---------- 全站评论区导出 ----------
         document.getElementById('video-start-btn').addEventListener('click', async () => {
             if (isExporting) return;
-            const parsed = parseOidInput(bvidInput.value);
+            const rawInput = bvidInput.value.trim();
+            const parsed = parseCommentTarget(rawInput);
             if (!parsed) {
-                flagInvalid(bvidInput, '请输入合法的 BV 号或视频链接');
+                flagInvalid(bvidInput, '请输入合法的视频 / 动态 / 专栏 / 番剧链接或 ID（也支持 type:oid）');
                 return;
             }
             // 文档：mode 2 = 仅按时间，3 = 仅按热度
@@ -3484,19 +4395,37 @@
             setEntryExporting(true);
             // 请求间隔改由全局令牌桶统一调度（并发抓取时也只有它能约束整体 QPS）
             rateLimiter.setInterval(delayVal);
-            startProgressUI('视频评论导出中...');
+
+            const initialLabel = parsed.needsResolve
+                ? '正在解析评论区信息...'
+                : `${parsed.kind === 'bangumi' ? '番剧' : getCommentTypeLabel(parsed.type)}评论导出中...`;
+            startProgressUI(initialLabel);
+
+            const matchedCtx = (selectedTargetContext && rawInput === selectedTargetContext.display)
+                ? selectedTargetContext
+                : null;
 
             try {
+                const resolved = await resolveCommentTarget(parsed, { signal: exportController.signal });
+                const typeLabel = resolved.kind === 'bangumi' ? '番剧' : getCommentTypeLabel(resolved.type);
+                setProgressTitle(`${typeLabel}评论导出中...`);
+
                 const result = await exportVideoComments(
-                    parsed.oid,
-                    parsed.bvid,
+                    resolved.oid,
+                    resolved.targetId,
                     mode,
                     includeSub,
                     limit,
-                    { signal: exportController.signal }
+                    { signal: exportController.signal, type: resolved.type }
                 );
-                const title = getVideoTitle();
-                const filename = sanitizeFilename(`${title}_${parsed.bvid}_评论.csv`);
+                const title = getTargetTitle(
+                    {
+                        ...resolved,
+                        title: resolved.title || (matchedCtx ? matchedCtx.title : '')
+                    },
+                    matchedCtx ? matchedCtx.sourceEl : null
+                );
+                const filename = sanitizeFilename(`${title}_${resolved.targetId}_评论.csv`);
                 finishExport(result, filename, '导出已中断', '导出完成');
             } catch (err) {
                 if (isAbortError(err)) {
@@ -3609,7 +4538,7 @@
     }
 
     // ---------- URL 上下文感知 ----------
-    let lastDetectedBvid = '';
+    let lastDetectedDisplay = '';
     let lastDetectedMid = '';
     let bvidTouched = false;
     let midTouched = false;
@@ -3618,13 +4547,15 @@
         const ctx = getPageContext();
         const bvidInput = document.getElementById('video-bvid');
         const midInput = document.getElementById('up-mid');
+        const currentTarget = ctx.display || ctx.bvid;
 
-        if (ctx.bvid && bvidInput && ctx.bvid !== lastDetectedBvid) {
-            lastDetectedBvid = ctx.bvid;
+        if (currentTarget && bvidInput && currentTarget !== lastDetectedDisplay) {
+            lastDetectedDisplay = currentTarget;
+            selectedTargetContext = null;
             if (!bvidTouched || !bvidInput.value.trim()) {
-                bvidInput.value = ctx.bvid;
+                bvidInput.value = currentTarget;
                 bvidTouched = false;
-                switchTab('video');
+                if (!ctx.mid) switchTab('video');
             }
         }
 
@@ -3645,6 +4576,7 @@
         // SPA 路由变化后工具栏会被重建；这里只排队，具体注入时机由稳定性判断决定
         scheduleInject();
         startEntryWatchdog();
+        try { scanCommentSectionEntries(); } catch (e) { /* 忽略 */ }
     }
 
     // ==========================================
@@ -3671,7 +4603,7 @@
         watchThemeChanges();
         // 不再观察整个 document.body：那会在 B 站每次渲染时把我们自己的代码
         // 塞进同一个微任务队列，既是性能负担，也给了打断 Vue 渲染的机会。
-        // 入口补枪改由看门狗（见 startEntryWatchdog）按固定间隔完成。
+        // 入口补枪改由看门狗（见 startEntryWatchdog）与评论区扫描器完成。
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
@@ -3685,6 +4617,7 @@
         // 页面加载初期也要盯住（工具栏异步渲染），30 秒还没成功就放弃，
         // 交给看门狗按固定间隔补枪，不依赖页面是否继续产生 DOM 变动
         startEntryWatchdog();
+        startCommentScanner();
 
         handleUrlChange();
     }
