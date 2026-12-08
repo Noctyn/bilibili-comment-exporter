@@ -18,13 +18,15 @@ const TAIL = /\n {4}init\(\);\n {4}watchUrlChanges\(\);/;
 
 const EXPOSE = `
     globalThis.__BCE = {
-        md5, bvid2avid, avid2bvid, signWbiUrl, normalizeBvid, parseOidInput, escapeCSVField,
+        md5, bvid2avid, avid2bvid, signWbiUrl, normalizeBvid, parseOidInput, parseCommentTarget,
+        resolveCommentTarget, readBiliCommentsTarget, formatTargetDisplay, getPageContext, escapeCSVField,
         describeApiError, clampInt, apiGet, exportVideoComments, exportUpComments,
         getCachedWbiKeys, invalidateWbiKeys, sleep, rateLimiter, buildCSVBlob,
         mapWithConcurrency, buildPanel, init, handleUrlChange, syncDarkTheme,
-        startProgressUI, displayStats, setView, togglePanel, log, flushLogBuffer,
+        startProgressUI, displayStats, setView, togglePanel, openPanelForTarget, log, flushLogBuffer,
         tryInjectEntry, removeEntry, entryInjectAllowed, isHostHydrating, scheduleInject, watchUrlChanges,
         resetEntryState, startEntryWatchdog, stopEntryWatchdog,
+        scanCommentSectionEntries, stopCommentScanner,
         setCancel: v => { shouldCancel = v; },
         setExportStart: v => { exportStartTime = v; },
         reset: () => { shouldCancel = false; isExporting = true; }
