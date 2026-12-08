@@ -37,7 +37,7 @@
 - [Greasy Fork 安装地址](https://greasyfork.org/zh-CN/scripts/582735)
 - [GitHub Raw 直链安装](https://raw.githubusercontent.com/Noctyn/bilibili-comment-exporter/main/bilibili_comment_exporter.user.js)
 
-> 如果你已安装 **Bilibili-Evolved**，推荐使用原生组件版：[Noctyn/bilibili-evolved-comment-exporter](https://github.com/Noctyn/bilibili-evolved-comment-exporter)（可在设置面板通过直链 `https://raw.githubusercontent.com/Noctyn/bilibili-evolved-comment-exporter/main/dist/export-comment.js` 一键添加）。
+> 如果你已安装 **Bilibili-Evolved**，推荐使用原生组件版：**[Noctyn/Bilibili-Evolved](https://github.com/Noctyn/Bilibili-Evolved)**（[组件源码](https://github.com/Noctyn/Bilibili-Evolved/tree/master/registry/lib/components/video/export-comment)），可在「设置 → 组件 → 添加 → 输入链接」中粘贴直链 `https://raw.githubusercontent.com/Noctyn/Bilibili-Evolved/master/registry/dist/components/video/export-comment.js` 一键导入。
 
 ---
 
@@ -120,8 +120,7 @@ bilibili-comment-exporter/
 
 ## 相关项目
 
-- **Bilibili-Evolved 独立组件版**：[Noctyn/bilibili-evolved-comment-exporter](https://github.com/Noctyn/bilibili-evolved-comment-exporter) — 同步移植自本脚本的 Bilibili-Evolved 组件，原生适配 BE 侧边功能面板、明暗主题与自定义主题色，提供预构建文件与标准模块化源码
-- **Bilibili-Evolved 适配分支仓库**：[Noctyn/Bilibili-Evolved](https://github.com/Noctyn/Bilibili-Evolved)（[组件路径](https://github.com/Noctyn/Bilibili-Evolved/tree/master/registry/lib/components/video/export-comment)）— 集成全站评论区导出组件的 Bilibili-Evolved 分支与 registry 构建体系
+- **Bilibili-Evolved 原生组件版**：[Noctyn/Bilibili-Evolved](https://github.com/Noctyn/Bilibili-Evolved)（[组件源码](https://github.com/Noctyn/Bilibili-Evolved/tree/master/registry/lib/components/video/export-comment) · [直链导入](https://raw.githubusercontent.com/Noctyn/Bilibili-Evolved/master/registry/dist/components/video/export-comment.js)）— 原生适配 BE 侧边功能面板、明暗主题与自定义主题色
 
 本脚本的接口调用逻辑与 CSV 字段定义参考自 [WShihan](https://github.com/WShihan) 开发的跨平台命令行工具 [blblcd](https://github.com/WShihan/blblcd)（基于 Go 编写，底层接口文档参考 [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)）。两者导出的 CSV 数据结构一致，可直接互通使用。
 
