@@ -1,0 +1,91 @@
+.bce-comment-entry {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text2, #61666d);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.bce-comment-entry:hover {
+    color: var(--brand_pink, #fb7299);
+    background: rgba(251, 114, 153, 0.1);
+}
+.bce-comment-entry:active { transform: scale(0.96); }
+.bce-comment-entry:focus-visible { outline: 2px solid var(--brand_pink, #fb7299); outline-offset: 2px; }
+.bce-comment-entry svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
+.bce-comment-entry.is-exporting {
+    color: #d63b6b;
+    background: rgba(251, 114, 153, 0.12);
+}
+
+/* 已有页面主工具栏入口时（视频 / 番剧 / 图文详情），评论区头部保持极简安静 */
+.bce-comment-entry.bce-variant-ghost {
+    height: 26px;
+    padding: 0 8px;
+    background: transparent;
+    color: var(--text3, #9499a0);
+    font-size: 13px;
+    gap: 5px;
+}
+.bce-comment-entry.bce-variant-ghost:hover {
+    color: var(--brand_pink, #fb7299);
+    background: rgba(251, 114, 153, 0.08);
+}
+
+/* 动态流卡片内部评论区：紧凑轻胶囊 */
+.bce-comment-entry.bce-variant-compact {
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: rgba(148, 153, 160, 0.12);
+    color: var(--text2, #61666d);
+    font-size: 12px;
+    gap: 4px;
+}
+.bce-comment-entry.bce-variant-compact svg { width: 13px; height: 13px; }
+.bce-comment-entry.bce-variant-compact:hover {
+    color: var(--brand_pink, #fb7299);
+    background: rgba(251, 114, 153, 0.12);
+}
+
+/* 无侧边/工具栏入口的独立页面（如老专栏 / 音频 / 话题等）：柔和无边框底色 */
+.bce-comment-entry.bce-variant-soft {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: var(--bg2, #f1f2f3);
+    color: var(--text2, #61666d);
+    font-size: 13px;
+    gap: 5px;
+}
+.bce-comment-entry.bce-variant-soft:hover {
+    color: var(--brand_pink, #fb7299);
+    background: rgba(251, 114, 153, 0.11);
+}
+
+.bce-comment-entry.bce-dark { color: #a2a7ae; }
+.bce-comment-entry.bce-dark.bce-variant-ghost { color: #868c95; background: transparent; }
+.bce-comment-entry.bce-dark.bce-variant-compact { background: rgba(255, 255, 255, 0.08); color: #a2a7ae; }
+.bce-comment-entry.bce-dark.bce-variant-soft { background: #2a2c31; color: #a2a7ae; }
+.bce-comment-entry.bce-dark:hover {
+    color: #ff85ad;
+    background: rgba(251, 114, 153, 0.14);
+}
+.bce-comment-entry.bce-dark.is-exporting {
+    color: #ff85ad;
+    background: rgba(251, 114, 153, 0.18);
+}

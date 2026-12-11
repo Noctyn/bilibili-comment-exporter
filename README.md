@@ -95,23 +95,47 @@
 
 ## 开发与测试
 
-脚本采用单文件、零外部依赖设计，无需编译构建。仓库中的 `package.json` 仅用于执行本地单元测试：
+项目采用 **零外部依赖** 设计，源码按职责拆分为 `src/` 多模块与独立 CSS，通过内置 Node 脚本拼装为未混淆的单文件发布产物 `bilibili_comment_exporter.user.js`（兼容 Greasy Fork 审核与 GitHub Raw 自动更新）：
 
 ```bash
-npm test          # 等价于 node --test "test/*.test.js"
+npm run build        # 从 src/ 重新生成 bilibili_comment_exporter.user.js
+npm run check:build  # 校验发布产物是否与 src/ 源码一致
+npm test             # 等价于 node --test "test/*.test.js"（含构建同步校验）
 ```
 
-测试全程离线运行。`test/harness.mjs` 会在加载阶段将脚本末尾的 `init()` 替换为内部函数导出，并注入最小化的 `document`、`localStorage` 与 `fetch` 桩对象，用于对签名计算、错误分类、并发控制及任务取消逻辑进行断言。若修改脚本尾部的入口结构，测试装载器将抛出异常。
+测试全程离线运行。`test/harness.mjs` 会在加载阶段将脚本末尾的 `init()` 替换为内部函数导出，并注入最小化的 `document`、`localStorage` 与 `fetch` 桩对象，用于对签名计算、错误分类、并发控制、样式令牌及任务取消逻辑进行断言。
 
 ```text
 bilibili-comment-exporter/
 ├── assets/                             # 图标与文档截图资源
-├── bilibili_comment_exporter.user.js   # 用户脚本核心源码
+├── bilibili_comment_exporter.user.js   # 发布产物（由 npm run build 生成，供脚本管理器直接加载）
+├── scripts/
+│   └── build.mjs                       # 零依赖 Node 拼装脚本
+├── src/
+│   ├── meta.js                         # ==UserScript== 元信息头
+│   ├── index.js                        # 启动初始化与 SPA 路由监听
+│   ├── core/
+│   │   ├── exporter.js                 # 状态管理、日志合批、统计与抓取编排
+│   │   └── page-entry.js               # 全站工具栏与 Shadow DOM 评论区入口注入
+│   ├── ui/
+│   │   ├── panel.js                    # 控制面板构建、主题同步与设置持久化
+│   │   └── dashboard.js                # 导出完成后的 IP / 等级 / 性别数据看板
+│   ├── utils/
+│   │   ├── crypto.js                   # MD5、BV/AV 转换与 Wbi 签名
+│   │   ├── api.js                      # 限速器、并发重试、Wbi Key 缓存与 B 站 API
+│   │   ├── target.js                   # 全站评论区目标解析与页面上下文识别
+│   │   └── csv.js                      # CSV 转义、分块构建、下载与文件名清理
+│   └── styles/
+│       ├── panel.css                   # 主面板、工具栏、看板与 Toast 样式
+│       └── shadow-entry.css            # <bili-comments> Shadow DOM 入口样式
 ├── test/
+│   ├── build.test.js                   # 源码与发布产物一致性校验
+│   ├── entry.test.js                   # 入口注入稳定性与水合时序测试
 │   ├── harness.mjs                     # 测试装载器（最小 DOM / fetch 桩）
 │   ├── logic.test.js                   # 纯函数、限速、API 与抓取流程测试
+│   ├── style.test.js                   # CSS 令牌、暗色主题与关键类名校验
 │   └── ui.test.js                      # 面板构建、日志合批与端到端测试
-├── package.json                        # 本地测试配置（脚本本身无需构建）
+├── package.json                        # 构建与离线测试脚本配置
 ├── LICENSE                             # MIT 开源许可证
 └── README.md                           # 项目说明文档
 ```
