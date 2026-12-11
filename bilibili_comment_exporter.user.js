@@ -21,628 +21,7 @@
 (function () {
     'use strict';
 
-    // ==========================================
-    // 1. MD5 Hashing Algorithm (Pure JS)
-    // ==========================================
-    function md5(string) {
-        function RotateLeft(lValue, iShiftBits) {
-            return (lValue << iShiftBits) | (lValue >>> (32 - iShiftBits));
-        }
-        function AddUnsigned(lX, lY) {
-            var lX4, lY4, lX8, lY8, lResult;
-            lX8 = (lX & 0x80000000);
-            lY8 = (lY & 0x80000000);
-            lX4 = (lX & 0x40000000);
-            lY4 = (lY & 0x40000000);
-            lResult = (lX & 0x3FFFFFFF) + (lY & 0x3FFFFFFF);
-            if (lX4 & lY4) {
-                return (lResult ^ 0x80000000 ^ lX8 ^ lY8);
-            }
-            if (lX4 | lY4) {
-                if (lResult & 0x40000000) {
-                    return (lResult ^ 0xC0000000 ^ lX8 ^ lY8);
-                } else {
-                    return (lResult ^ 0x40000000 ^ lX8 ^ lY8);
-                }
-            } else {
-                return (lResult ^ lX8 ^ lY8);
-            }
-        }
-        function F(x, y, z) { return (x & y) | ((~x) & z); }
-        function G(x, y, z) { return (x & z) | (y & (~z)); }
-        function H(x, y, z) { return (x ^ y ^ z); }
-        function I(x, y, z) { return (y ^ (x | (~z))); }
-        function FF(a, b, c, d, x, s, ac) {
-            a = AddUnsigned(a, AddUnsigned(AddUnsigned(F(b, c, d), x), ac));
-            return AddUnsigned(RotateLeft(a, s), b);
-        }
-        function GG(a, b, c, d, x, s, ac) {
-            a = AddUnsigned(a, AddUnsigned(AddUnsigned(G(b, c, d), x), ac));
-            return AddUnsigned(RotateLeft(a, s), b);
-        }
-        function HH(a, b, c, d, x, s, ac) {
-            a = AddUnsigned(a, AddUnsigned(AddUnsigned(H(b, c, d), x), ac));
-            return AddUnsigned(RotateLeft(a, s), b);
-        }
-        function II(a, b, c, d, x, s, ac) {
-            a = AddUnsigned(a, AddUnsigned(AddUnsigned(I(b, c, d), x), ac));
-            return AddUnsigned(RotateLeft(a, s), b);
-        }
-        function ConvertToWordArray(string) {
-            var lWordCount;
-            var lMessageLength = string.length;
-            var lNumberOfWords_temp1 = lMessageLength + 8;
-            var lNumberOfWords_temp2 = (lMessageLength + 8) - ((lMessageLength + 8) % 64);
-            var lNumberOfWords = (lNumberOfWords_temp2 / 64 + 1) * 16;
-            var lWordArray = Array(lNumberOfWords);
-            var lBytePosition = 0;
-            var lByteCount = 0;
-            while (lByteCount < lMessageLength) {
-                lWordCount = (lByteCount - (lByteCount % 4)) / 4;
-                lBytePosition = (lByteCount % 4) * 8;
-                lWordArray[lWordCount] = (lWordArray[lWordCount] | (string.charCodeAt(lByteCount) << lBytePosition));
-                lByteCount++;
-            }
-            lWordCount = (lByteCount - (lByteCount % 4)) / 4;
-            lBytePosition = (lByteCount % 4) * 8;
-            lWordArray[lWordCount] = lWordArray[lWordCount] | (0x80 << lBytePosition);
-            lWordArray[lNumberOfWords - 2] = lMessageLength << 3;
-            lWordArray[lNumberOfWords - 1] = lMessageLength >>> 29;
-            return lWordArray;
-        }
-        function WordToHex(lValue) {
-            var WordToHexValue = "", WordToHexValue_temp = "", lByte, lCount;
-            for (lCount = 0; lCount <= 3; lCount++) {
-                lByte = (lValue >>> (lCount * 8)) & 255;
-                WordToHexValue_temp = "0" + lByte.toString(16);
-                WordToHexValue = WordToHexValue + WordToHexValue_temp.substr(WordToHexValue_temp.length - 2, 2);
-            }
-            return WordToHexValue;
-        }
-        function Utf8Encode(string) {
-            string = string.replace(/\r\n/g, "\n");
-            var utftext = "";
-            for (var n = 0; n < string.length; n++) {
-                var c = string.charCodeAt(n);
-                if (c < 128) {
-                    utftext += String.fromCharCode(c);
-                } else if ((c > 127) && (c < 2048)) {
-                    utftext += String.fromCharCode((c >> 6) | 192);
-                    utftext += String.fromCharCode((c & 63) | 128);
-                } else {
-                    utftext += String.fromCharCode((c >> 12) | 224);
-                    utftext += String.fromCharCode(((c >> 6) & 63) | 128);
-                    utftext += String.fromCharCode((c & 63) | 128);
-                }
-            }
-            return utftext;
-        }
-        var x = Array();
-        var k, AA, BB, CC, DD, a, b, c, d;
-        var S11 = 7, S12 = 12, S13 = 17, S14 = 22;
-        var S21 = 5, S22 = 9, S23 = 14, S24 = 20;
-        var S31 = 4, S32 = 11, S33 = 16, S34 = 23;
-        var S41 = 6, S42 = 10, S43 = 15, S44 = 21;
-        string = Utf8Encode(string);
-        x = ConvertToWordArray(string);
-        a = 0x67452301; b = 0xEFCDAB89; c = 0x98BADCFE; d = 0x10325476;
-        for (k = 0; k < x.length; k += 16) {
-            AA = a; BB = b; CC = c; DD = d;
-            a = FF(a, b, c, d, x[k + 0], S11, 0xD76AA478);
-            d = FF(d, a, b, c, x[k + 1], S12, 0xE8C7B756);
-            c = FF(c, d, a, b, x[k + 2], S13, 0x242070DB);
-            b = FF(b, c, d, a, x[k + 3], S14, 0xC1BDCEEE);
-            a = FF(a, b, c, d, x[k + 4], S11, 0xF57C0FAF);
-            d = FF(d, a, b, c, x[k + 5], S12, 0x4787C62A);
-            c = FF(c, d, a, b, x[k + 6], S13, 0xA8304613);
-            b = FF(b, c, d, a, x[k + 7], S14, 0xFD469501);
-            a = FF(a, b, c, d, x[k + 8], S11, 0x698098D8);
-            d = FF(d, a, b, c, x[k + 9], S12, 0x8B44F7AF);
-            c = FF(c, d, a, b, x[k + 10], S13, 0xFFFF5BB1);
-            b = FF(b, c, d, a, x[k + 11], S14, 0x895CD7BE);
-            a = FF(a, b, c, d, x[k + 12], S11, 0x6B901122);
-            d = FF(d, a, b, c, x[k + 13], S12, 0xFD987193);
-            c = FF(c, d, a, b, x[k + 14], S13, 0xA679438E);
-            b = FF(b, c, d, a, x[k + 15], S14, 0x49B40821);
-            a = GG(a, b, c, d, x[k + 1], S21, 0xF61E2562);
-            d = GG(d, a, b, c, x[k + 6], S22, 0xC040B340);
-            c = GG(c, d, a, b, x[k + 11], S23, 0x265E5A51);
-            b = GG(b, c, d, a, x[k + 0], S24, 0xE9B6C7AA);
-            a = GG(a, b, c, d, x[k + 5], S21, 0xD62F105D);
-            d = GG(d, a, b, c, x[k + 10], S22, 0x2441453);
-            c = GG(c, d, a, b, x[k + 15], S23, 0xD8A1E681);
-            b = GG(b, c, d, a, x[k + 4], S24, 0xE7D3FBC8);
-            a = GG(a, b, c, d, x[k + 9], S21, 0x21E1CDE6);
-            d = GG(d, a, b, c, x[k + 14], S22, 0xC33707D6);
-            c = GG(c, d, a, b, x[k + 3], S23, 0xF4D50D87);
-            b = GG(b, c, d, a, x[k + 8], S24, 0x455A14ED);
-            a = GG(a, b, c, d, x[k + 13], S21, 0xA9E3E905);
-            d = GG(d, a, b, c, x[k + 2], S22, 0xFCEFA3F8);
-            c = GG(c, d, a, b, x[k + 7], S23, 0x676F02D9);
-            b = GG(b, c, d, a, x[k + 12], S24, 0x8D2A4C8A);
-            a = HH(a, b, c, d, x[k + 5], S31, 0xFFFA3942);
-            d = HH(d, a, b, c, x[k + 8], S32, 0x8771F681);
-            c = HH(c, d, a, b, x[k + 11], S33, 0x6D9D6122);
-            b = HH(b, c, d, a, x[k + 14], S34, 0xFDE5380C);
-            a = HH(a, b, c, d, x[k + 1], S31, 0xA4BEEA44);
-            d = HH(d, a, b, c, x[k + 4], S32, 0x4BDECFA9);
-            c = HH(c, d, a, b, x[k + 7], S33, 0xF6BB4B60);
-            b = HH(b, c, d, a, x[k + 10], S34, 0xBEBFBC70);
-            a = HH(a, b, c, d, x[k + 13], S31, 0x289B7EC6);
-            d = HH(d, a, b, c, x[k + 0], S32, 0xEAA127FA);
-            c = HH(c, d, a, b, x[k + 3], S33, 0xD4EF3085);
-            b = HH(b, c, d, a, x[k + 6], S34, 0x4881d05);
-            a = HH(a, b, c, d, x[k + 9], S31, 0xD9D4D039);
-            d = HH(d, a, b, c, x[k + 12], S32, 0xE6DB99E5);
-            c = HH(c, d, a, b, x[k + 15], S33, 0x1FA27CF8);
-            b = HH(b, c, d, a, x[k + 2], S34, 0xC4AC5665);
-            a = II(a, b, c, d, x[k + 0], S41, 0xF4292244);
-            d = II(d, a, b, c, x[k + 7], S42, 0x432AFF97);
-            c = II(c, d, a, b, x[k + 14], S43, 0xAB9423A7);
-            b = II(b, c, d, a, x[k + 5], S44, 0xFC93A039);
-            a = II(a, b, c, d, x[k + 12], S41, 0x655B59C3);
-            d = II(d, a, b, c, x[k + 3], S42, 0x8F0CCC92);
-            c = II(c, d, a, b, x[k + 10], S43, 0xFFEFF47D);
-            b = II(b, c, d, a, x[k + 1], S44, 0x85845DD1);
-            a = II(a, b, c, d, x[k + 8], S41, 0x6FA87E4F);
-            d = II(d, a, b, c, x[k + 15], S42, 0xFE2CE6E0);
-            c = II(c, d, a, b, x[k + 6], S43, 0xA3014314);
-            b = II(b, c, d, a, x[k + 13], S44, 0x4E0811A1);
-            a = II(a, b, c, d, x[k + 4], S41, 0xF7537E82);
-            d = II(d, a, b, c, x[k + 11], S42, 0xBD3AF235);
-            c = II(c, d, a, b, x[k + 2], S43, 0x2AD7D2BB);
-            b = II(b, c, d, a, x[k + 9], S44, 0xEB86D391);
-            a = AddUnsigned(a, AA);
-            b = AddUnsigned(b, BB);
-            c = AddUnsigned(c, CC);
-            d = AddUnsigned(d, DD);
-        }
-        var temp = WordToHex(a) + WordToHex(b) + WordToHex(c) + WordToHex(d);
-        return temp.toLowerCase();
-    }
-
-    // ==========================================
-    // 2. Bvid <-> Avid Converter
-    // ==========================================
-    const XOR_CODE = 23442827791579n;
-    const MAX_CODE = 2251799813685247n;
-    const CHARTS = "FcwAPNKTMug3GV5Lj7EJnHpWsx4tb8haYeviqBz6rkCy12mUSDQX9RdoZf";
-
-    function swapString(s, x, y) {
-        let arr = s.split('');
-        let tmp = arr[x];
-        arr[x] = arr[y];
-        arr[y] = tmp;
-        return arr.join('');
-    }
-
-    function bvid2avid(bvid) {
-        let s = swapString(swapString(bvid, 3, 9), 4, 7);
-        let bv1 = s.slice(3);
-        let temp = 0n;
-        for (let c of bv1) {
-            let idx = BigInt(CHARTS.indexOf(c));
-            temp = temp * 58n + idx;
-        }
-        return Number((temp & MAX_CODE) ^ XOR_CODE);
-    }
-
-    function avid2bvid(avid) {
-        let arr = ["B", "V", "1", "", "", "", "", "", "", "", "", ""];
-        let bvIdx = arr.length - 1;
-        let temp = (BigInt(avid) | (MAX_CODE + 1n)) ^ XOR_CODE;
-        while (temp > 0n) {
-            let idx = Number(temp % 58n);
-            arr[bvIdx] = CHARTS[idx];
-            temp /= 58n;
-            bvIdx--;
-        }
-        let raw = arr.join('');
-        return swapString(swapString(raw, 3, 9), 4, 7);
-    }
-
-    // ==========================================
-    // 3. Wbi Signature Generation
-    // ==========================================
-    const mixinKeyEncTab = [
-        46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49,
-        33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13, 37, 48, 7, 16, 24, 55, 40,
-        61, 26, 17, 0, 1, 60, 51, 30, 4, 22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11,
-        36, 20, 34, 44, 52
-    ];
-
-    function getMixinKey(orig) {
-        let temp = [];
-        mixinKeyEncTab.forEach((n) => {
-            temp.push(orig[n]);
-        });
-        return temp.join('').slice(0, 32);
-    }
-
-    function signWbiUrl(baseUrl, params, imgKey, subKey) {
-        const mixinKey = getMixinKey(imgKey + subKey);
-        const wts = Math.round(Date.now() / 1000);
-        const signedParams = Object.assign({}, params, { wts });
-        const keys = Object.keys(signedParams).sort();
-        const queryParts = [];
-        for (const key of keys) {
-            let val = signedParams[key].toString();
-            val = val.replace(/[!'()*]/g, ''); // Filter special characters
-            queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
-        }
-        const queryStr = queryParts.join('&');
-        const w_rid = md5(queryStr + mixinKey);
-        return `${baseUrl}?${queryStr}&w_rid=${w_rid}`;
-    }
-
-    // ==========================================
-    // 3.5 Network Utilities (Timeout / Retry / Abort)
-    // ==========================================
-    const FETCH_TIMEOUT_MS = 15000; // 15 seconds
-    const MAX_RETRIES = 3;
-
-    /**
-     * 统一的接口错误：区分「业务错误码 / HTTP 状态 / 是否可重试」。
-     * retryable 为 true 时由 withRetry 做指数退避重试，false 时直接向上抛出。
-     */
-    class ApiError extends Error {
-        constructor(message, { code = null, status = null, retryable = false } = {}) {
-            super(message);
-            this.name = 'ApiError';
-            this.code = code;
-            this.status = status;
-            this.retryable = retryable;
-        }
-    }
-
-    function isAbortError(err) {
-        return !!err && (err.name === 'AbortError' || err.code === 'ABORT_ERR');
-    }
-
-    function abortError() {
-        return new DOMException('已取消', 'AbortError');
-    }
-
-    /**
-     * 带超时的 fetch，同时支持外部 AbortSignal（用于「取消导出」立即中断在途请求）。
-     */
-    function fetchWithTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS, externalSignal = null) {
-        if (externalSignal && externalSignal.aborted) {
-            return Promise.reject(abortError());
-        }
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
-        let onExternalAbort = null;
-
-        if (externalSignal) {
-            onExternalAbort = () => controller.abort();
-            externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-        }
-        const cleanup = () => {
-            clearTimeout(timer);
-            if (externalSignal && onExternalAbort) {
-                externalSignal.removeEventListener('abort', onExternalAbort);
-            }
-        };
-
-        return fetch(url, { ...options, signal: controller.signal })
-            .then(response => { cleanup(); return response; })
-            .catch(err => {
-                cleanup();
-                if (externalSignal && externalSignal.aborted) throw abortError();
-                if (err.name === 'AbortError') {
-                    throw new ApiError(`请求超时 (${timeoutMs / 1000}s)`, { retryable: true });
-                }
-                throw new ApiError(err.message || '网络请求失败', { retryable: true });
-            });
-    }
-
-    /** 可中断的延时：取消导出时立即返回，不必等满整个间隔 */
-    function sleep(ms, signal = null) {
-        if (signal && signal.aborted) return Promise.resolve();
-        return new Promise(resolve => {
-            let onAbort = null;
-            const timer = setTimeout(() => {
-                if (signal && onAbort) signal.removeEventListener('abort', onAbort);
-                resolve();
-            }, ms);
-            if (signal) {
-                onAbort = () => { clearTimeout(timer); resolve(); };
-                signal.addEventListener('abort', onAbort, { once: true });
-            }
-        });
-    }
-
-    /** 指数退避 + 随机抖动，避免多个请求在同一时刻重试 */
-    function backoffDelay(attempt) {
-        const base = Math.min(1000 * Math.pow(2, attempt - 1), 8000);
-        return base + Math.floor(Math.random() * 300);
-    }
-
-    // ==========================================
-    // 3.55 Global Rate Limiter
-    // 并发抓取时只靠「每个循环里 sleep」无法约束全局 QPS，
-    // 这里用令牌桶统一排队：所有 API 请求共享一个最小间隔。
-    // ==========================================
-    const rateLimiter = (() => {
-        let minInterval = 0;
-        let nextAt = 0;
-        return {
-            setInterval(ms) {
-                minInterval = Math.max(0, ms || 0);
-                nextAt = 0;
-            },
-            /** 同步占位、异步等待：JS 单线程保证占位是原子的 */
-            async acquire(signal = null) {
-                if (minInterval <= 0) return;
-                const now = Date.now();
-                const wait = Math.max(0, nextAt - now);
-                nextAt = Math.max(now, nextAt) + minInterval;
-                if (wait > 0) await sleep(wait, signal);
-            }
-        };
-    })();
-
-    /**
-     * 限制并发的 map：最多 limit 个 worker 同时消费 items。
-     * worker 通常直接写回自己的 item，调用方随后按 items 原顺序使用，从而保证输出顺序稳定。
-     * worker 内部需自行处理业务错误，只有取消等致命异常才会向上抛。
-     */
-    async function mapWithConcurrency(items, limit, worker, signal = null) {
-        if (items.length === 0) return;
-        const size = Math.max(1, Math.min(limit, items.length));
-        let cursor = 0;
-        const runners = [];
-        for (let i = 0; i < size; i++) {
-            runners.push((async () => {
-                while (true) {
-                    if (signal && signal.aborted) return;
-                    const index = cursor++;
-                    if (index >= items.length) return;
-                    await worker(items[index], index);
-                }
-            })());
-        }
-        // 用 allSettled 收口，避免某个 worker 抛错时其余 worker 的拒绝变成 unhandled rejection
-        const outcomes = await Promise.allSettled(runners);
-        const failed = outcomes.find(o => o.status === 'rejected');
-        if (failed) throw failed.reason;
-    }
-
-    /**
-     * 仅对「明确可重试」的错误做退避重试；参数错误 / 风控 / 用户取消一律立即失败。
-     */
-    async function withRetry(fetchFn, { retries = MAX_RETRIES, signal = null } = {}) {
-        let lastError;
-        for (let attempt = 1; attempt <= retries; attempt++) {
-            try {
-                return await fetchFn(attempt);
-            } catch (err) {
-                lastError = err;
-                const cancelled = isAbortError(err) || (signal && signal.aborted);
-                if (cancelled) throw err;
-                if (err.retryable !== true || attempt >= retries) throw err;
-                await sleep(backoffDelay(attempt), signal);
-            }
-        }
-        throw lastError;
-    }
-
-    // ==========================================
-    // 3.6 Wbi Key Cache (memory 5min + localStorage 6h)
-    // Wbi Key 全站统一且每日才更替，可跨页面/会话缓存以减少 nav 请求
-    // ==========================================
-    let cachedWbiKeys = null;
-    let wbiKeysCachedAt = 0;
-    let wbiLoginState = null;                    // null=未知, true=已登录, false=未登录
-    const WBI_CACHE_TTL_MS = 5 * 60 * 1000;      // 内存缓存有效期
-    const WBI_STORE_TTL_MS = 6 * 60 * 60 * 1000; // 本地缓存有效期（key 实际每日更替）
-    const WBI_STORE_KEY = 'biliCmtExporter.wbiKeys';
-
-    function readStoredWbiKeys() {
-        try {
-            const raw = localStorage.getItem(WBI_STORE_KEY);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            if (!parsed || !parsed.imgKey || !parsed.subKey || !parsed.at) return null;
-            const expired = Date.now() - parsed.at > WBI_STORE_TTL_MS;
-            // Key 为每日更替：跨天缓存必然失效，提前丢弃，避免带着旧密钥去撞 -403
-            const staleDay = new Date(parsed.at).toDateString() !== new Date().toDateString();
-            if (expired || staleDay) {
-                localStorage.removeItem(WBI_STORE_KEY);
-                return null;
-            }
-            return { imgKey: parsed.imgKey, subKey: parsed.subKey };
-        } catch (e) {
-            return null;
-        }
-    }
-
-    function storeWbiKeys(keys) {
-        try {
-            localStorage.setItem(WBI_STORE_KEY, JSON.stringify({
-                imgKey: keys.imgKey,
-                subKey: keys.subKey,
-                at: Date.now()
-            }));
-        } catch (e) { /* localStorage 不可用时静默降级 */ }
-    }
-
-    function invalidateWbiKeys() {
-        cachedWbiKeys = null;
-        wbiKeysCachedAt = 0;
-        try {
-            localStorage.removeItem(WBI_STORE_KEY);
-        } catch (e) { /* 忽略 */ }
-    }
-
-    async function getCachedWbiKeys() {
-        const now = Date.now();
-        if (cachedWbiKeys && (now - wbiKeysCachedAt) < WBI_CACHE_TTL_MS) {
-            return cachedWbiKeys;
-        }
-        const stored = readStoredWbiKeys();
-        if (stored) {
-            cachedWbiKeys = stored;
-            wbiKeysCachedAt = now;
-            log('使用本地缓存的 Wbi 签名密钥。', 'info');
-            return stored;
-        }
-        const keys = await getWbiKeys();
-        cachedWbiKeys = keys;
-        wbiKeysCachedAt = now;
-        storeWbiKeys(keys);
-        return keys;
-    }
-
-    // ==========================================
-    // 4. API Client Integration
-    // ==========================================
-    const API_BASE = 'https://api.bilibili.com';
-
-    async function getWbiKeys() {
-        return withRetry(async () => {
-            const response = await fetchWithTimeout(`${API_BASE}/x/web-interface/nav`, { credentials: 'include' });
-            if (!response.ok) {
-                throw new ApiError(`获取 Wbi Key 失败: HTTP ${response.status}`, { status: response.status, retryable: response.status >= 500 });
-            }
-            const json = await response.json();
-            // 未登录时 code 为 -101，但 data.wbi_img 依然会返回，可直接用于签名
-            if (json.code !== 0 && json.code !== -101) {
-                throw new ApiError(`获取 Wbi Key 失败: ${json.message}`, { code: json.code });
-            }
-            const wbiImg = json.data && json.data.wbi_img;
-            if (!wbiImg || !wbiImg.img_url || !wbiImg.sub_url) {
-                throw new ApiError('获取 Wbi Key 失败: 响应缺少 wbi_img 字段');
-            }
-            // 记录登录态：IP 属地等字段需要登录才返回，未登录时提前告知用户
-            const isLogin = !!(json.data && json.data.isLogin);
-            wbiLoginState = isLogin;
-            if (!isLogin) {
-                log('当前未登录 B 站：IP 属地等需要登录的字段将缺失。', 'warn');
-            }
-            const imgKey = wbiImg.img_url.split('/').pop().split('.')[0];
-            const subKey = wbiImg.sub_url.split('/').pop().split('.')[0];
-            if (!imgKey || !subKey) {
-                throw new ApiError('获取 Wbi Key 失败: 无法从 img_url/sub_url 解析密钥');
-            }
-            return { imgKey, subKey };
-        });
-    }
-
-    /**
-     * 统一的 GET 请求入口：负责 Wbi 签名、超时、状态码、业务错误码与重试分类。
-     * 成功时返回 data 本体（保证非 null），失败时抛出 ApiError。
-     */
-    async function apiGet(path, params = {}, { wbi = false, signal = null, retries = MAX_RETRIES } = {}) {
-        let wbiRefreshed = false;
-
-        return withRetry(async () => {
-            let url;
-            if (wbi) {
-                let keys;
-                try {
-                    keys = await getCachedWbiKeys();
-                } catch (e) {
-                    // 拿不到密钥时不要伪造签名（空 mixin_key 必然 -403），直接失败并给出可操作提示
-                    if (isAbortError(e)) throw e;
-                    throw new ApiError(`获取 Wbi 签名密钥失败：${e.message}，请刷新页面或先登录后重试`, { retryable: false });
-                }
-                url = signWbiUrl(API_BASE + path, params, keys.imgKey, keys.subKey);
-            } else {
-                url = `${API_BASE}${path}?${new URLSearchParams(params).toString()}`;
-            }
-
-            // 全局限速：并发抓取时由令牌桶统一保证最小请求间隔
-            await rateLimiter.acquire(signal);
-            const response = await fetchWithTimeout(url, { credentials: 'include' }, FETCH_TIMEOUT_MS, signal);
-
-            // 412 = 风控拦截，继续重试只会加深风控分，直接失败让调用方停止
-            if (response.status === 412) {
-                throw new ApiError('触发风控校验 (HTTP 412)，请增大请求间隔或稍后再试', { status: 412 });
-            }
-            if (response.status === 429) {
-                throw new ApiError('请求过于频繁 (HTTP 429)，正在退避重试', { status: 429, retryable: true });
-            }
-            if (!response.ok) {
-                throw new ApiError(`HTTP ${response.status}`, { status: response.status, retryable: response.status >= 500 });
-            }
-
-            let json;
-            try {
-                json = await response.json();
-            } catch (e) {
-                throw new ApiError('响应不是合法 JSON（可能被风控页面拦截）', { retryable: true });
-            }
-
-            if (json.code === 0) {
-                // 文档：w_rid/wts 缺失或错误时可能返回 code 0 + data.v_voucher
-                if (json.data && json.data.v_voucher) {
-                    throw new ApiError('接口返回验证码挑战 (v_voucher)，请稍后重试或更换网络环境', { code: -352 });
-                }
-                if (json.data !== undefined && json.data !== null) return json.data;
-                if (json.result !== undefined && json.result !== null) return json.result;
-                return {};
-            }
-
-            // -403 = Wbi 签名被拒（密钥可能已更替）：刷新密钥后重试一次
-            if (json.code === -403 && !wbiRefreshed) {
-                wbiRefreshed = true;
-                invalidateWbiKeys();
-                throw new ApiError('Wbi 签名被拒 (-403)，已刷新密钥，正在重试', { code: -403, retryable: true });
-            }
-
-            // 走到这里说明 -403 已经刷新过密钥仍被拒，再重试没有意义
-            throw new ApiError(describeApiError(json.code, json.message), { code: json.code });
-        }, { retries, signal });
-    }
-
-    async function fetchCommentsPage(oid, mode, paginationStr, signal = null, type = 1) {
-        const params = {
-            oid: String(oid),
-            type: Number(type) || 1,
-            mode: mode, // 2 = 仅按时间, 3 = 仅按热度
-            pagination_str: JSON.stringify({ offset: paginationStr || '' }),
-            plat: 1,
-            seek_rpid: '',
-            web_location: '1315875'
-        };
-        const data = await apiGet('/x/v2/reply/wbi/main', params, { wbi: true, signal });
-        if (!data.cursor) {
-            throw new ApiError('响应缺少 cursor 字段（可能触发风控），已停止抓取');
-        }
-        return data;
-    }
-
-    async function fetchSubCommentsPage(oid, rootRpid, pageNum, signal = null, type = 1) {
-        return apiGet('/x/v2/reply/reply', {
-            oid: String(oid),
-            type: Number(type) || 1,
-            root: rootRpid.toString(),
-            ps: 20,   // 文档：1-49，但单页最多返回 20 条
-            pn: pageNum,
-            web_location: '333.788'
-        }, { signal });
-    }
-
-    async function fetchUpVideosPage(mid, pageNum, order, signal = null) {
-        return apiGet('/x/space/wbi/arc/search', {
-            mid: mid,
-            order: order, // 'pubdate', 'click', 'stow'
-            platform: 'web',
-            pn: pageNum,
-            ps: 30,
-            tid: 0
-        }, { wbi: true, signal });
-    }
-
-    // ==========================================
-    // 5. CSS Styling (Injected)
-    // 设计语言对齐 B 站 Web 端：品牌粉 #FB7299（小字语义色 #D63B6B 保证 WCAG 对比度）、
-    // 扁平白卡、1px 细边框、14px 面板圆角，文字层级 18191C / 52575E / 6E747C。
-    // ==========================================
-    const BCE_FONT = '"PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-
+    // ---------- 样式资源（由 src/styles/*.css 自动内联） ----------
     const CSS_STYLES = `
         /* ========== 视频工具栏入口 ========== */
         .bili-cmt-entry {
@@ -661,7 +40,7 @@
             -webkit-user-select: none;
             white-space: nowrap;
             transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
-            font-family: ${BCE_FONT};
+            font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
         .bili-cmt-entry:hover { color: #00aeec; }
         .bili-cmt-entry:active { color: #00a1d6; transform: scale(0.96); }
@@ -698,7 +77,7 @@
             font-size: 14px;
             font-weight: 500;
             line-height: 28px;
-            font-family: ${BCE_FONT};
+            font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             cursor: pointer;
             user-select: none;
             -webkit-user-select: none;
@@ -726,7 +105,7 @@
             justify-content: center;
             gap: 0;
             color: #9499a0;
-            font-family: ${BCE_FONT};
+            font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             cursor: pointer;
             user-select: none;
             -webkit-user-select: none;
@@ -763,7 +142,7 @@
             font-size: 14px;
             font-weight: 600;
             line-height: 1;
-            font-family: ${BCE_FONT};
+            font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             cursor: pointer;
             user-select: none;
             -webkit-user-select: none;
@@ -797,7 +176,7 @@
             align-items: center;
             gap: 8px;
             pointer-events: none;
-            font-family: ${BCE_FONT};
+            font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
         .bili-cmt-toast {
             pointer-events: auto;
@@ -876,7 +255,7 @@
             border: 1px solid var(--bce-line);
             border-radius: 14px;
             box-shadow: var(--bce-shadow);
-            font-family: ${BCE_FONT};
+            font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             color: var(--bce-text-1);
             display: flex;
             flex-direction: column;
@@ -1655,7 +1034,7 @@
             border-radius: 5px;
             text-align: center;
             color: #fff;
-            font-family: ${BCE_FONT};
+            font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             letter-spacing: 0.02em;
         }
         .level-label.lv1 { background: #adb2b9; }
@@ -1790,7 +1169,7 @@
             font-size: 13px;
             font-weight: 500;
             line-height: 1;
-            font-family: ${BCE_FONT};
+            font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             cursor: pointer;
             user-select: none;
             -webkit-user-select: none;
@@ -1829,6 +1208,718 @@
         }
     `;
 
+    const BCE_SHADOW_CSS = `
+        .bce-comment-entry {
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 28px;
+            padding: 0 10px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text2, #61666d);
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1;
+            font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+        }
+        .bce-comment-entry:hover {
+            color: var(--brand_pink, #fb7299);
+            background: rgba(251, 114, 153, 0.1);
+        }
+        .bce-comment-entry:active { transform: scale(0.96); }
+        .bce-comment-entry:focus-visible { outline: 2px solid var(--brand_pink, #fb7299); outline-offset: 2px; }
+        .bce-comment-entry svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
+        .bce-comment-entry.is-exporting {
+            color: #d63b6b;
+            background: rgba(251, 114, 153, 0.12);
+        }
+
+        /* 已有页面主工具栏入口时（视频 / 番剧 / 图文详情），评论区头部保持极简安静 */
+        .bce-comment-entry.bce-variant-ghost {
+            height: 26px;
+            padding: 0 8px;
+            background: transparent;
+            color: var(--text3, #9499a0);
+            font-size: 13px;
+            gap: 5px;
+        }
+        .bce-comment-entry.bce-variant-ghost:hover {
+            color: var(--brand_pink, #fb7299);
+            background: rgba(251, 114, 153, 0.08);
+        }
+
+        /* 动态流卡片内部评论区：紧凑轻胶囊 */
+        .bce-comment-entry.bce-variant-compact {
+            height: 24px;
+            padding: 0 8px;
+            border-radius: 999px;
+            background: rgba(148, 153, 160, 0.12);
+            color: var(--text2, #61666d);
+            font-size: 12px;
+            gap: 4px;
+        }
+        .bce-comment-entry.bce-variant-compact svg { width: 13px; height: 13px; }
+        .bce-comment-entry.bce-variant-compact:hover {
+            color: var(--brand_pink, #fb7299);
+            background: rgba(251, 114, 153, 0.12);
+        }
+
+        /* 无侧边/工具栏入口的独立页面（如老专栏 / 音频 / 话题等）：柔和无边框底色 */
+        .bce-comment-entry.bce-variant-soft {
+            height: 28px;
+            padding: 0 10px;
+            border-radius: 6px;
+            background: var(--bg2, #f1f2f3);
+            color: var(--text2, #61666d);
+            font-size: 13px;
+            gap: 5px;
+        }
+        .bce-comment-entry.bce-variant-soft:hover {
+            color: var(--brand_pink, #fb7299);
+            background: rgba(251, 114, 153, 0.11);
+        }
+
+        .bce-comment-entry.bce-dark { color: #a2a7ae; }
+        .bce-comment-entry.bce-dark.bce-variant-ghost { color: #868c95; background: transparent; }
+        .bce-comment-entry.bce-dark.bce-variant-compact { background: rgba(255, 255, 255, 0.08); color: #a2a7ae; }
+        .bce-comment-entry.bce-dark.bce-variant-soft { background: #2a2c31; color: #a2a7ae; }
+        .bce-comment-entry.bce-dark:hover {
+            color: #ff85ad;
+            background: rgba(251, 114, 153, 0.14);
+        }
+        .bce-comment-entry.bce-dark.is-exporting {
+            color: #ff85ad;
+            background: rgba(251, 114, 153, 0.18);
+        }
+    `;
+
+    // ---------- src/utils/crypto.js ----------
+    // ==========================================
+    // 1. MD5 Hashing Algorithm (Pure JS)
+    // ==========================================
+    function md5(string) {
+        function RotateLeft(lValue, iShiftBits) {
+            return (lValue << iShiftBits) | (lValue >>> (32 - iShiftBits));
+        }
+        function AddUnsigned(lX, lY) {
+            var lX4, lY4, lX8, lY8, lResult;
+            lX8 = (lX & 0x80000000);
+            lY8 = (lY & 0x80000000);
+            lX4 = (lX & 0x40000000);
+            lY4 = (lY & 0x40000000);
+            lResult = (lX & 0x3FFFFFFF) + (lY & 0x3FFFFFFF);
+            if (lX4 & lY4) {
+                return (lResult ^ 0x80000000 ^ lX8 ^ lY8);
+            }
+            if (lX4 | lY4) {
+                if (lResult & 0x40000000) {
+                    return (lResult ^ 0xC0000000 ^ lX8 ^ lY8);
+                } else {
+                    return (lResult ^ 0x40000000 ^ lX8 ^ lY8);
+                }
+            } else {
+                return (lResult ^ lX8 ^ lY8);
+            }
+        }
+        function F(x, y, z) { return (x & y) | ((~x) & z); }
+        function G(x, y, z) { return (x & z) | (y & (~z)); }
+        function H(x, y, z) { return (x ^ y ^ z); }
+        function I(x, y, z) { return (y ^ (x | (~z))); }
+        function FF(a, b, c, d, x, s, ac) {
+            a = AddUnsigned(a, AddUnsigned(AddUnsigned(F(b, c, d), x), ac));
+            return AddUnsigned(RotateLeft(a, s), b);
+        }
+        function GG(a, b, c, d, x, s, ac) {
+            a = AddUnsigned(a, AddUnsigned(AddUnsigned(G(b, c, d), x), ac));
+            return AddUnsigned(RotateLeft(a, s), b);
+        }
+        function HH(a, b, c, d, x, s, ac) {
+            a = AddUnsigned(a, AddUnsigned(AddUnsigned(H(b, c, d), x), ac));
+            return AddUnsigned(RotateLeft(a, s), b);
+        }
+        function II(a, b, c, d, x, s, ac) {
+            a = AddUnsigned(a, AddUnsigned(AddUnsigned(I(b, c, d), x), ac));
+            return AddUnsigned(RotateLeft(a, s), b);
+        }
+        function ConvertToWordArray(string) {
+            var lWordCount;
+            var lMessageLength = string.length;
+            var lNumberOfWords_temp1 = lMessageLength + 8;
+            var lNumberOfWords_temp2 = (lMessageLength + 8) - ((lMessageLength + 8) % 64);
+            var lNumberOfWords = (lNumberOfWords_temp2 / 64 + 1) * 16;
+            var lWordArray = Array(lNumberOfWords);
+            var lBytePosition = 0;
+            var lByteCount = 0;
+            while (lByteCount < lMessageLength) {
+                lWordCount = (lByteCount - (lByteCount % 4)) / 4;
+                lBytePosition = (lByteCount % 4) * 8;
+                lWordArray[lWordCount] = (lWordArray[lWordCount] | (string.charCodeAt(lByteCount) << lBytePosition));
+                lByteCount++;
+            }
+            lWordCount = (lByteCount - (lByteCount % 4)) / 4;
+            lBytePosition = (lByteCount % 4) * 8;
+            lWordArray[lWordCount] = lWordArray[lWordCount] | (0x80 << lBytePosition);
+            lWordArray[lNumberOfWords - 2] = lMessageLength << 3;
+            lWordArray[lNumberOfWords - 1] = lMessageLength >>> 29;
+            return lWordArray;
+        }
+        function WordToHex(lValue) {
+            var WordToHexValue = "", WordToHexValue_temp = "", lByte, lCount;
+            for (lCount = 0; lCount <= 3; lCount++) {
+                lByte = (lValue >>> (lCount * 8)) & 255;
+                WordToHexValue_temp = "0" + lByte.toString(16);
+                WordToHexValue = WordToHexValue + WordToHexValue_temp.substr(WordToHexValue_temp.length - 2, 2);
+            }
+            return WordToHexValue;
+        }
+        function Utf8Encode(string) {
+            string = string.replace(/\r\n/g, "\n");
+            var utftext = "";
+            for (var n = 0; n < string.length; n++) {
+                var c = string.charCodeAt(n);
+                if (c < 128) {
+                    utftext += String.fromCharCode(c);
+                } else if ((c > 127) && (c < 2048)) {
+                    utftext += String.fromCharCode((c >> 6) | 192);
+                    utftext += String.fromCharCode((c & 63) | 128);
+                } else {
+                    utftext += String.fromCharCode((c >> 12) | 224);
+                    utftext += String.fromCharCode(((c >> 6) & 63) | 128);
+                    utftext += String.fromCharCode((c & 63) | 128);
+                }
+            }
+            return utftext;
+        }
+        var x = Array();
+        var k, AA, BB, CC, DD, a, b, c, d;
+        var S11 = 7, S12 = 12, S13 = 17, S14 = 22;
+        var S21 = 5, S22 = 9, S23 = 14, S24 = 20;
+        var S31 = 4, S32 = 11, S33 = 16, S34 = 23;
+        var S41 = 6, S42 = 10, S43 = 15, S44 = 21;
+        string = Utf8Encode(string);
+        x = ConvertToWordArray(string);
+        a = 0x67452301; b = 0xEFCDAB89; c = 0x98BADCFE; d = 0x10325476;
+        for (k = 0; k < x.length; k += 16) {
+            AA = a; BB = b; CC = c; DD = d;
+            a = FF(a, b, c, d, x[k + 0], S11, 0xD76AA478);
+            d = FF(d, a, b, c, x[k + 1], S12, 0xE8C7B756);
+            c = FF(c, d, a, b, x[k + 2], S13, 0x242070DB);
+            b = FF(b, c, d, a, x[k + 3], S14, 0xC1BDCEEE);
+            a = FF(a, b, c, d, x[k + 4], S11, 0xF57C0FAF);
+            d = FF(d, a, b, c, x[k + 5], S12, 0x4787C62A);
+            c = FF(c, d, a, b, x[k + 6], S13, 0xA8304613);
+            b = FF(b, c, d, a, x[k + 7], S14, 0xFD469501);
+            a = FF(a, b, c, d, x[k + 8], S11, 0x698098D8);
+            d = FF(d, a, b, c, x[k + 9], S12, 0x8B44F7AF);
+            c = FF(c, d, a, b, x[k + 10], S13, 0xFFFF5BB1);
+            b = FF(b, c, d, a, x[k + 11], S14, 0x895CD7BE);
+            a = FF(a, b, c, d, x[k + 12], S11, 0x6B901122);
+            d = FF(d, a, b, c, x[k + 13], S12, 0xFD987193);
+            c = FF(c, d, a, b, x[k + 14], S13, 0xA679438E);
+            b = FF(b, c, d, a, x[k + 15], S14, 0x49B40821);
+            a = GG(a, b, c, d, x[k + 1], S21, 0xF61E2562);
+            d = GG(d, a, b, c, x[k + 6], S22, 0xC040B340);
+            c = GG(c, d, a, b, x[k + 11], S23, 0x265E5A51);
+            b = GG(b, c, d, a, x[k + 0], S24, 0xE9B6C7AA);
+            a = GG(a, b, c, d, x[k + 5], S21, 0xD62F105D);
+            d = GG(d, a, b, c, x[k + 10], S22, 0x2441453);
+            c = GG(c, d, a, b, x[k + 15], S23, 0xD8A1E681);
+            b = GG(b, c, d, a, x[k + 4], S24, 0xE7D3FBC8);
+            a = GG(a, b, c, d, x[k + 9], S21, 0x21E1CDE6);
+            d = GG(d, a, b, c, x[k + 14], S22, 0xC33707D6);
+            c = GG(c, d, a, b, x[k + 3], S23, 0xF4D50D87);
+            b = GG(b, c, d, a, x[k + 8], S24, 0x455A14ED);
+            a = GG(a, b, c, d, x[k + 13], S21, 0xA9E3E905);
+            d = GG(d, a, b, c, x[k + 2], S22, 0xFCEFA3F8);
+            c = GG(c, d, a, b, x[k + 7], S23, 0x676F02D9);
+            b = GG(b, c, d, a, x[k + 12], S24, 0x8D2A4C8A);
+            a = HH(a, b, c, d, x[k + 5], S31, 0xFFFA3942);
+            d = HH(d, a, b, c, x[k + 8], S32, 0x8771F681);
+            c = HH(c, d, a, b, x[k + 11], S33, 0x6D9D6122);
+            b = HH(b, c, d, a, x[k + 14], S34, 0xFDE5380C);
+            a = HH(a, b, c, d, x[k + 1], S31, 0xA4BEEA44);
+            d = HH(d, a, b, c, x[k + 4], S32, 0x4BDECFA9);
+            c = HH(c, d, a, b, x[k + 7], S33, 0xF6BB4B60);
+            b = HH(b, c, d, a, x[k + 10], S34, 0xBEBFBC70);
+            a = HH(a, b, c, d, x[k + 13], S31, 0x289B7EC6);
+            d = HH(d, a, b, c, x[k + 0], S32, 0xEAA127FA);
+            c = HH(c, d, a, b, x[k + 3], S33, 0xD4EF3085);
+            b = HH(b, c, d, a, x[k + 6], S34, 0x4881d05);
+            a = HH(a, b, c, d, x[k + 9], S31, 0xD9D4D039);
+            d = HH(d, a, b, c, x[k + 12], S32, 0xE6DB99E5);
+            c = HH(c, d, a, b, x[k + 15], S33, 0x1FA27CF8);
+            b = HH(b, c, d, a, x[k + 2], S34, 0xC4AC5665);
+            a = II(a, b, c, d, x[k + 0], S41, 0xF4292244);
+            d = II(d, a, b, c, x[k + 7], S42, 0x432AFF97);
+            c = II(c, d, a, b, x[k + 14], S43, 0xAB9423A7);
+            b = II(b, c, d, a, x[k + 5], S44, 0xFC93A039);
+            a = II(a, b, c, d, x[k + 12], S41, 0x655B59C3);
+            d = II(d, a, b, c, x[k + 3], S42, 0x8F0CCC92);
+            c = II(c, d, a, b, x[k + 10], S43, 0xFFEFF47D);
+            b = II(b, c, d, a, x[k + 1], S44, 0x85845DD1);
+            a = II(a, b, c, d, x[k + 8], S41, 0x6FA87E4F);
+            d = II(d, a, b, c, x[k + 15], S42, 0xFE2CE6E0);
+            c = II(c, d, a, b, x[k + 6], S43, 0xA3014314);
+            b = II(b, c, d, a, x[k + 13], S44, 0x4E0811A1);
+            a = II(a, b, c, d, x[k + 4], S41, 0xF7537E82);
+            d = II(d, a, b, c, x[k + 11], S42, 0xBD3AF235);
+            c = II(c, d, a, b, x[k + 2], S43, 0x2AD7D2BB);
+            b = II(b, c, d, a, x[k + 9], S44, 0xEB86D391);
+            a = AddUnsigned(a, AA);
+            b = AddUnsigned(b, BB);
+            c = AddUnsigned(c, CC);
+            d = AddUnsigned(d, DD);
+        }
+        var temp = WordToHex(a) + WordToHex(b) + WordToHex(c) + WordToHex(d);
+        return temp.toLowerCase();
+    }
+
+    // ==========================================
+    // 2. Bvid <-> Avid Converter
+    // ==========================================
+    const XOR_CODE = 23442827791579n;
+    const MAX_CODE = 2251799813685247n;
+    const CHARTS = "FcwAPNKTMug3GV5Lj7EJnHpWsx4tb8haYeviqBz6rkCy12mUSDQX9RdoZf";
+
+    function swapString(s, x, y) {
+        let arr = s.split('');
+        let tmp = arr[x];
+        arr[x] = arr[y];
+        arr[y] = tmp;
+        return arr.join('');
+    }
+
+    function bvid2avid(bvid) {
+        let s = swapString(swapString(bvid, 3, 9), 4, 7);
+        let bv1 = s.slice(3);
+        let temp = 0n;
+        for (let c of bv1) {
+            let idx = BigInt(CHARTS.indexOf(c));
+            temp = temp * 58n + idx;
+        }
+        return Number((temp & MAX_CODE) ^ XOR_CODE);
+    }
+
+    function avid2bvid(avid) {
+        let arr = ["B", "V", "1", "", "", "", "", "", "", "", "", ""];
+        let bvIdx = arr.length - 1;
+        let temp = (BigInt(avid) | (MAX_CODE + 1n)) ^ XOR_CODE;
+        while (temp > 0n) {
+            let idx = Number(temp % 58n);
+            arr[bvIdx] = CHARTS[idx];
+            temp /= 58n;
+            bvIdx--;
+        }
+        let raw = arr.join('');
+        return swapString(swapString(raw, 3, 9), 4, 7);
+    }
+
+    // ==========================================
+    // 3. Wbi Signature Generation
+    // ==========================================
+    const mixinKeyEncTab = [
+        46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49,
+        33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13, 37, 48, 7, 16, 24, 55, 40,
+        61, 26, 17, 0, 1, 60, 51, 30, 4, 22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11,
+        36, 20, 34, 44, 52
+    ];
+
+    function getMixinKey(orig) {
+        let temp = [];
+        mixinKeyEncTab.forEach((n) => {
+            temp.push(orig[n]);
+        });
+        return temp.join('').slice(0, 32);
+    }
+
+    function signWbiUrl(baseUrl, params, imgKey, subKey) {
+        const mixinKey = getMixinKey(imgKey + subKey);
+        const wts = Math.round(Date.now() / 1000);
+        const signedParams = Object.assign({}, params, { wts });
+        const keys = Object.keys(signedParams).sort();
+        const queryParts = [];
+        for (const key of keys) {
+            let val = signedParams[key].toString();
+            val = val.replace(/[!'()*]/g, ''); // Filter special characters
+            queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
+        }
+        const queryStr = queryParts.join('&');
+        const w_rid = md5(queryStr + mixinKey);
+        return `${baseUrl}?${queryStr}&w_rid=${w_rid}`;
+    }
+
+    // ---------- src/utils/api.js ----------
+    // ==========================================
+    // 3.5 Network Utilities (Timeout / Retry / Abort)
+    // ==========================================
+    const FETCH_TIMEOUT_MS = 15000; // 15 seconds
+    const MAX_RETRIES = 3;
+
+    /**
+     * 统一的接口错误：区分「业务错误码 / HTTP 状态 / 是否可重试」。
+     * retryable 为 true 时由 withRetry 做指数退避重试，false 时直接向上抛出。
+     */
+    class ApiError extends Error {
+        constructor(message, { code = null, status = null, retryable = false } = {}) {
+            super(message);
+            this.name = 'ApiError';
+            this.code = code;
+            this.status = status;
+            this.retryable = retryable;
+        }
+    }
+
+    function isAbortError(err) {
+        return !!err && (err.name === 'AbortError' || err.code === 'ABORT_ERR');
+    }
+
+    function abortError() {
+        return new DOMException('已取消', 'AbortError');
+    }
+
+    /**
+     * 带超时的 fetch，同时支持外部 AbortSignal（用于「取消导出」立即中断在途请求）。
+     */
+    function fetchWithTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS, externalSignal = null) {
+        if (externalSignal && externalSignal.aborted) {
+            return Promise.reject(abortError());
+        }
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        let onExternalAbort = null;
+
+        if (externalSignal) {
+            onExternalAbort = () => controller.abort();
+            externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+        }
+        const cleanup = () => {
+            clearTimeout(timer);
+            if (externalSignal && onExternalAbort) {
+                externalSignal.removeEventListener('abort', onExternalAbort);
+            }
+        };
+
+        return fetch(url, { ...options, signal: controller.signal })
+            .then(response => { cleanup(); return response; })
+            .catch(err => {
+                cleanup();
+                if (externalSignal && externalSignal.aborted) throw abortError();
+                if (err.name === 'AbortError') {
+                    throw new ApiError(`请求超时 (${timeoutMs / 1000}s)`, { retryable: true });
+                }
+                throw new ApiError(err.message || '网络请求失败', { retryable: true });
+            });
+    }
+
+    /** 可中断的延时：取消导出时立即返回，不必等满整个间隔 */
+    function sleep(ms, signal = null) {
+        if (signal && signal.aborted) return Promise.resolve();
+        return new Promise(resolve => {
+            let onAbort = null;
+            const timer = setTimeout(() => {
+                if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+                resolve();
+            }, ms);
+            if (signal) {
+                onAbort = () => { clearTimeout(timer); resolve(); };
+                signal.addEventListener('abort', onAbort, { once: true });
+            }
+        });
+    }
+
+    /** 指数退避 + 随机抖动，避免多个请求在同一时刻重试 */
+    function backoffDelay(attempt) {
+        const base = Math.min(1000 * Math.pow(2, attempt - 1), 8000);
+        return base + Math.floor(Math.random() * 300);
+    }
+
+    // ==========================================
+    // 3.55 Global Rate Limiter
+    // 并发抓取时只靠「每个循环里 sleep」无法约束全局 QPS，
+    // 这里用令牌桶统一排队：所有 API 请求共享一个最小间隔。
+    // ==========================================
+    const rateLimiter = (() => {
+        let minInterval = 0;
+        let nextAt = 0;
+        return {
+            setInterval(ms) {
+                minInterval = Math.max(0, ms || 0);
+                nextAt = 0;
+            },
+            /** 同步占位、异步等待：JS 单线程保证占位是原子的 */
+            async acquire(signal = null) {
+                if (minInterval <= 0) return;
+                const now = Date.now();
+                const wait = Math.max(0, nextAt - now);
+                nextAt = Math.max(now, nextAt) + minInterval;
+                if (wait > 0) await sleep(wait, signal);
+            }
+        };
+    })();
+
+    /**
+     * 限制并发的 map：最多 limit 个 worker 同时消费 items。
+     * worker 通常直接写回自己的 item，调用方随后按 items 原顺序使用，从而保证输出顺序稳定。
+     * worker 内部需自行处理业务错误，只有取消等致命异常才会向上抛。
+     */
+    async function mapWithConcurrency(items, limit, worker, signal = null) {
+        if (items.length === 0) return;
+        const size = Math.max(1, Math.min(limit, items.length));
+        let cursor = 0;
+        const runners = [];
+        for (let i = 0; i < size; i++) {
+            runners.push((async () => {
+                while (true) {
+                    if (signal && signal.aborted) return;
+                    const index = cursor++;
+                    if (index >= items.length) return;
+                    await worker(items[index], index);
+                }
+            })());
+        }
+        // 用 allSettled 收口，避免某个 worker 抛错时其余 worker 的拒绝变成 unhandled rejection
+        const outcomes = await Promise.allSettled(runners);
+        const failed = outcomes.find(o => o.status === 'rejected');
+        if (failed) throw failed.reason;
+    }
+
+    /**
+     * 仅对「明确可重试」的错误做退避重试；参数错误 / 风控 / 用户取消一律立即失败。
+     */
+    async function withRetry(fetchFn, { retries = MAX_RETRIES, signal = null } = {}) {
+        let lastError;
+        for (let attempt = 1; attempt <= retries; attempt++) {
+            try {
+                return await fetchFn(attempt);
+            } catch (err) {
+                lastError = err;
+                const cancelled = isAbortError(err) || (signal && signal.aborted);
+                if (cancelled) throw err;
+                if (err.retryable !== true || attempt >= retries) throw err;
+                await sleep(backoffDelay(attempt), signal);
+            }
+        }
+        throw lastError;
+    }
+
+    // ==========================================
+    // 3.6 Wbi Key Cache (memory 5min + localStorage 6h)
+    // Wbi Key 全站统一且每日才更替，可跨页面/会话缓存以减少 nav 请求
+    // ==========================================
+    let cachedWbiKeys = null;
+    let wbiKeysCachedAt = 0;
+    let wbiLoginState = null;                    // null=未知, true=已登录, false=未登录
+    const WBI_CACHE_TTL_MS = 5 * 60 * 1000;      // 内存缓存有效期
+    const WBI_STORE_TTL_MS = 6 * 60 * 60 * 1000; // 本地缓存有效期（key 实际每日更替）
+    const WBI_STORE_KEY = 'biliCmtExporter.wbiKeys';
+
+    function readStoredWbiKeys() {
+        try {
+            const raw = localStorage.getItem(WBI_STORE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || !parsed.imgKey || !parsed.subKey || !parsed.at) return null;
+            const expired = Date.now() - parsed.at > WBI_STORE_TTL_MS;
+            // Key 为每日更替：跨天缓存必然失效，提前丢弃，避免带着旧密钥去撞 -403
+            const staleDay = new Date(parsed.at).toDateString() !== new Date().toDateString();
+            if (expired || staleDay) {
+                localStorage.removeItem(WBI_STORE_KEY);
+                return null;
+            }
+            return { imgKey: parsed.imgKey, subKey: parsed.subKey };
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function storeWbiKeys(keys) {
+        try {
+            localStorage.setItem(WBI_STORE_KEY, JSON.stringify({
+                imgKey: keys.imgKey,
+                subKey: keys.subKey,
+                at: Date.now()
+            }));
+        } catch (e) { /* localStorage 不可用时静默降级 */ }
+    }
+
+    function invalidateWbiKeys() {
+        cachedWbiKeys = null;
+        wbiKeysCachedAt = 0;
+        try {
+            localStorage.removeItem(WBI_STORE_KEY);
+        } catch (e) { /* 忽略 */ }
+    }
+
+    async function getCachedWbiKeys() {
+        const now = Date.now();
+        if (cachedWbiKeys && (now - wbiKeysCachedAt) < WBI_CACHE_TTL_MS) {
+            return cachedWbiKeys;
+        }
+        const stored = readStoredWbiKeys();
+        if (stored) {
+            cachedWbiKeys = stored;
+            wbiKeysCachedAt = now;
+            log('使用本地缓存的 Wbi 签名密钥。', 'info');
+            return stored;
+        }
+        const keys = await getWbiKeys();
+        cachedWbiKeys = keys;
+        wbiKeysCachedAt = now;
+        storeWbiKeys(keys);
+        return keys;
+    }
+
+    // ==========================================
+    // 4. API Client Integration
+    // ==========================================
+    const API_BASE = 'https://api.bilibili.com';
+
+    async function getWbiKeys() {
+        return withRetry(async () => {
+            const response = await fetchWithTimeout(`${API_BASE}/x/web-interface/nav`, { credentials: 'include' });
+            if (!response.ok) {
+                throw new ApiError(`获取 Wbi Key 失败: HTTP ${response.status}`, { status: response.status, retryable: response.status >= 500 });
+            }
+            const json = await response.json();
+            // 未登录时 code 为 -101，但 data.wbi_img 依然会返回，可直接用于签名
+            if (json.code !== 0 && json.code !== -101) {
+                throw new ApiError(`获取 Wbi Key 失败: ${json.message}`, { code: json.code });
+            }
+            const wbiImg = json.data && json.data.wbi_img;
+            if (!wbiImg || !wbiImg.img_url || !wbiImg.sub_url) {
+                throw new ApiError('获取 Wbi Key 失败: 响应缺少 wbi_img 字段');
+            }
+            // 记录登录态：IP 属地等字段需要登录才返回，未登录时提前告知用户
+            const isLogin = !!(json.data && json.data.isLogin);
+            wbiLoginState = isLogin;
+            if (!isLogin) {
+                log('当前未登录 B 站：IP 属地等需要登录的字段将缺失。', 'warn');
+            }
+            const imgKey = wbiImg.img_url.split('/').pop().split('.')[0];
+            const subKey = wbiImg.sub_url.split('/').pop().split('.')[0];
+            if (!imgKey || !subKey) {
+                throw new ApiError('获取 Wbi Key 失败: 无法从 img_url/sub_url 解析密钥');
+            }
+            return { imgKey, subKey };
+        });
+    }
+
+    /**
+     * 统一的 GET 请求入口：负责 Wbi 签名、超时、状态码、业务错误码与重试分类。
+     * 成功时返回 data 本体（保证非 null），失败时抛出 ApiError。
+     */
+    async function apiGet(path, params = {}, { wbi = false, signal = null, retries = MAX_RETRIES } = {}) {
+        let wbiRefreshed = false;
+
+        return withRetry(async () => {
+            let url;
+            if (wbi) {
+                let keys;
+                try {
+                    keys = await getCachedWbiKeys();
+                } catch (e) {
+                    // 拿不到密钥时不要伪造签名（空 mixin_key 必然 -403），直接失败并给出可操作提示
+                    if (isAbortError(e)) throw e;
+                    throw new ApiError(`获取 Wbi 签名密钥失败：${e.message}，请刷新页面或先登录后重试`, { retryable: false });
+                }
+                url = signWbiUrl(API_BASE + path, params, keys.imgKey, keys.subKey);
+            } else {
+                url = `${API_BASE}${path}?${new URLSearchParams(params).toString()}`;
+            }
+
+            // 全局限速：并发抓取时由令牌桶统一保证最小请求间隔
+            await rateLimiter.acquire(signal);
+            const response = await fetchWithTimeout(url, { credentials: 'include' }, FETCH_TIMEOUT_MS, signal);
+
+            // 412 = 风控拦截，继续重试只会加深风控分，直接失败让调用方停止
+            if (response.status === 412) {
+                throw new ApiError('触发风控校验 (HTTP 412)，请增大请求间隔或稍后再试', { status: 412 });
+            }
+            if (response.status === 429) {
+                throw new ApiError('请求过于频繁 (HTTP 429)，正在退避重试', { status: 429, retryable: true });
+            }
+            if (!response.ok) {
+                throw new ApiError(`HTTP ${response.status}`, { status: response.status, retryable: response.status >= 500 });
+            }
+
+            let json;
+            try {
+                json = await response.json();
+            } catch (e) {
+                throw new ApiError('响应不是合法 JSON（可能被风控页面拦截）', { retryable: true });
+            }
+
+            if (json.code === 0) {
+                // 文档：w_rid/wts 缺失或错误时可能返回 code 0 + data.v_voucher
+                if (json.data && json.data.v_voucher) {
+                    throw new ApiError('接口返回验证码挑战 (v_voucher)，请稍后重试或更换网络环境', { code: -352 });
+                }
+                if (json.data !== undefined && json.data !== null) return json.data;
+                if (json.result !== undefined && json.result !== null) return json.result;
+                return {};
+            }
+
+            // -403 = Wbi 签名被拒（密钥可能已更替）：刷新密钥后重试一次
+            if (json.code === -403 && !wbiRefreshed) {
+                wbiRefreshed = true;
+                invalidateWbiKeys();
+                throw new ApiError('Wbi 签名被拒 (-403)，已刷新密钥，正在重试', { code: -403, retryable: true });
+            }
+
+            // 走到这里说明 -403 已经刷新过密钥仍被拒，再重试没有意义
+            throw new ApiError(describeApiError(json.code, json.message), { code: json.code });
+        }, { retries, signal });
+    }
+
+    async function fetchCommentsPage(oid, mode, paginationStr, signal = null, type = 1) {
+        const params = {
+            oid: String(oid),
+            type: Number(type) || 1,
+            mode: mode, // 2 = 仅按时间, 3 = 仅按热度
+            pagination_str: JSON.stringify({ offset: paginationStr || '' }),
+            plat: 1,
+            seek_rpid: '',
+            web_location: '1315875'
+        };
+        const data = await apiGet('/x/v2/reply/wbi/main', params, { wbi: true, signal });
+        if (!data.cursor) {
+            throw new ApiError('响应缺少 cursor 字段（可能触发风控），已停止抓取');
+        }
+        return data;
+    }
+
+    async function fetchSubCommentsPage(oid, rootRpid, pageNum, signal = null, type = 1) {
+        return apiGet('/x/v2/reply/reply', {
+            oid: String(oid),
+            type: Number(type) || 1,
+            root: rootRpid.toString(),
+            ps: 20,   // 文档：1-49，但单页最多返回 20 条
+            pn: pageNum,
+            web_location: '333.788'
+        }, { signal });
+    }
+
+    async function fetchUpVideosPage(mid, pageNum, order, signal = null) {
+        return apiGet('/x/space/wbi/arc/search', {
+            mid: mid,
+            order: order, // 'pubdate', 'click', 'stow'
+            platform: 'web',
+            pn: pageNum,
+            ps: 30,
+            tid: 0
+        }, { wbi: true, signal });
+    }
+
+    // ---------- src/utils/csv.js ----------
     // ==========================================
     // 6. CSV Export Utility
     // ==========================================
@@ -1911,6 +2002,7 @@
         return name.replace(/[\\/:*?"<>|]/g, "_");
     }
 
+    // ---------- src/utils/target.js ----------
     // ==========================================
     // 7. Parsing Inputs & Comment Target Resolution
     // ==========================================
@@ -2577,6 +2669,7 @@
         return '';
     }
 
+    // ---------- src/core/exporter.js ----------
     // ==========================================
     // 8. Orchestrators & Handlers
     // ==========================================
@@ -3055,6 +3148,7 @@
         return { allComments, stats, completed: !cancelled() };
     }
 
+    // ---------- src/ui/dashboard.js ----------
     // ==========================================
     // 9. Dashboard Visualization
     // ==========================================
@@ -3233,6 +3327,7 @@
         `;
     }
 
+    // ---------- src/ui/panel.js ----------
     // ==========================================
     // 10. UI Generation & Control
     // ==========================================
@@ -3245,124 +3340,6 @@
     const CLOSE_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
     const DOWNLOAD_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
 
-    const BCE_SHADOW_CSS = `
-        .bce-comment-entry {
-            margin-left: auto;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            height: 28px;
-            padding: 0 10px;
-            border: none;
-            border-radius: 6px;
-            background: transparent;
-            color: var(--text2, #61666d);
-            font-size: 13px;
-            font-weight: 500;
-            line-height: 1;
-            font-family: ${BCE_FONT};
-            cursor: pointer;
-            user-select: none;
-            -webkit-user-select: none;
-            white-space: nowrap;
-            flex-shrink: 0;
-            transition: color 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
-        }
-        .bce-comment-entry:hover {
-            color: var(--brand_pink, #fb7299);
-            background: rgba(251, 114, 153, 0.1);
-        }
-        .bce-comment-entry:active { transform: scale(0.96); }
-        .bce-comment-entry:focus-visible { outline: 2px solid var(--brand_pink, #fb7299); outline-offset: 2px; }
-        .bce-comment-entry svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
-        .bce-comment-entry.is-exporting {
-            color: #d63b6b;
-            background: rgba(251, 114, 153, 0.12);
-        }
-
-        /* 已有页面主工具栏入口时（视频 / 番剧 / 图文详情），评论区头部保持极简安静 */
-        .bce-comment-entry.bce-variant-ghost {
-            height: 26px;
-            padding: 0 8px;
-            background: transparent;
-            color: var(--text3, #9499a0);
-            font-size: 13px;
-            gap: 5px;
-        }
-        .bce-comment-entry.bce-variant-ghost:hover {
-            color: var(--brand_pink, #fb7299);
-            background: rgba(251, 114, 153, 0.08);
-        }
-
-        /* 动态流卡片内部评论区：紧凑轻胶囊 */
-        .bce-comment-entry.bce-variant-compact {
-            height: 24px;
-            padding: 0 8px;
-            border-radius: 999px;
-            background: rgba(148, 153, 160, 0.12);
-            color: var(--text2, #61666d);
-            font-size: 12px;
-            gap: 4px;
-        }
-        .bce-comment-entry.bce-variant-compact svg { width: 13px; height: 13px; }
-        .bce-comment-entry.bce-variant-compact:hover {
-            color: var(--brand_pink, #fb7299);
-            background: rgba(251, 114, 153, 0.12);
-        }
-
-        /* 无侧边/工具栏入口的独立页面（如老专栏 / 音频 / 话题等）：柔和无边框底色 */
-        .bce-comment-entry.bce-variant-soft {
-            height: 28px;
-            padding: 0 10px;
-            border-radius: 6px;
-            background: var(--bg2, #f1f2f3);
-            color: var(--text2, #61666d);
-            font-size: 13px;
-            gap: 5px;
-        }
-        .bce-comment-entry.bce-variant-soft:hover {
-            color: var(--brand_pink, #fb7299);
-            background: rgba(251, 114, 153, 0.11);
-        }
-
-        .bce-comment-entry.bce-dark { color: #a2a7ae; }
-        .bce-comment-entry.bce-dark.bce-variant-ghost { color: #868c95; background: transparent; }
-        .bce-comment-entry.bce-dark.bce-variant-compact { background: rgba(255, 255, 255, 0.08); color: #a2a7ae; }
-        .bce-comment-entry.bce-dark.bce-variant-soft { background: #2a2c31; color: #a2a7ae; }
-        .bce-comment-entry.bce-dark:hover {
-            color: #ff85ad;
-            background: rgba(251, 114, 153, 0.14);
-        }
-        .bce-comment-entry.bce-dark.is-exporting {
-            color: #ff85ad;
-            background: rgba(251, 114, 153, 0.18);
-        }
-    `;
-
-    const VIDEO_ENTRY_HOSTS = [
-        '.video-toolbar-container-main .video-toolbar-left-main',
-        '.video-toolbar-container .video-toolbar-left-main',
-        '.video-toolbar-left-main',
-        '.video-toolbar-left',
-        '.video-toolbar'
-    ];
-
-    const BANGUMI_ENTRY_HOSTS = [
-        '.toolbar .toolbar-left',
-        '.toolbar-left'
-    ];
-
-    const SIDE_TOOLBAR_ENTRY_HOSTS = [
-        '.side-toolbar__box'
-    ];
-
-    const SPACE_ENTRY_HOSTS = [
-        { selector: '.interactions', variant: 'overlay' },
-        { selector: '.h-action', variant: 'legacy' },
-        { selector: '.upinfo-btn-panel', variant: 'legacy' }
-    ];
-
-    // ---------- Toast 通知 ----------
     function toast(message, type = 'info', duration = 3200) {
         const box = document.getElementById('bili-cmt-toast-container');
         if (!box) return;
@@ -3388,47 +3365,6 @@
         };
         el.addEventListener('click', dismiss);
         setTimeout(dismiss, duration);
-    }
-
-    function getAllCommentEntryButtons() {
-        const list = [];
-        if (typeof document.querySelectorAll === 'function') {
-            const lightBtns = document.querySelectorAll('[data-bce-comment-entry="1"]');
-            for (const el of lightBtns) list.push(el);
-            const bcs = document.querySelectorAll('bili-comments');
-            for (const bc of bcs) {
-                const hdr = bc && bc.shadowRoot && bc.shadowRoot.querySelector('bili-comments-header-renderer');
-                const sr = hdr && hdr.shadowRoot;
-                if (!sr) continue;
-                const navbar = sr.querySelector('#navbar');
-                if (navbar && navbar.children) {
-                    for (const child of navbar.children) {
-                        if (child && typeof child.getAttribute === 'function' && child.getAttribute('data-bce-comment-entry') === '1') {
-                            list.push(child);
-                        }
-                    }
-                }
-            }
-        }
-        return list;
-    }
-
-    function setEntryExporting(active) {
-        const isOn = !!active;
-        const btn = document.getElementById(ENTRY_BTN_ID);
-        if (btn) {
-            btn.classList.toggle('is-exporting', isOn);
-            const activeLabel = (typeof btn.getAttribute === 'function' && btn.getAttribute('data-bce-active-label')) || '导出中…';
-            const idleLabel = (typeof btn.getAttribute === 'function' && btn.getAttribute('data-bce-label')) || '导出评论';
-            const label = btn.querySelector('span');
-            if (label) label.textContent = isOn ? activeLabel : idleLabel;
-        }
-        const text = isOn ? '导出中…' : '导出评论';
-        for (const cbtn of getAllCommentEntryButtons()) {
-            cbtn.classList.toggle('is-exporting', isOn);
-            const span = cbtn.querySelector && cbtn.querySelector('span');
-            if (span) span.textContent = text;
-        }
     }
 
     function syncInputActions() {
@@ -3628,545 +3564,6 @@
         });
     }
 
-    // ---------- 入口按钮注入 ----------
-    function buildVideoEntry() {
-        const wrap = document.createElement('div');
-        wrap.className = 'toolbar-left-item-wrap';
-        wrap.setAttribute('data-bce', 'wrap');
-        const btn = document.createElement('div');
-        btn.id = ENTRY_BTN_ID;
-        btn.className = 'bili-cmt-entry';
-        btn.setAttribute('role', 'button');
-        btn.setAttribute('tabindex', '0');
-        btn.setAttribute('data-bce-label', '导出评论');
-        btn.setAttribute('data-bce-active-label', '导出中…');
-        btn.setAttribute('aria-label', '导出当前视频评论区');
-        btn.title = '导出当前视频评论区';
-        btn.innerHTML = ENTRY_ICON_SVG + '<span>导出评论</span>';
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            togglePanel(true);
-        });
-        btn.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                togglePanel(true);
-            }
-        });
-        wrap.appendChild(btn);
-        return wrap;
-    }
-
-    function buildBangumiEntry() {
-        const btn = document.createElement('span');
-        btn.id = ENTRY_BTN_ID;
-        btn.className = 'bili-cmt-entry-bangumi';
-        btn.setAttribute('role', 'button');
-        btn.setAttribute('tabindex', '0');
-        btn.setAttribute('data-bce-label', '导出评论');
-        btn.setAttribute('data-bce-active-label', '导出中…');
-        btn.setAttribute('aria-label', '导出当前番剧评论区');
-        btn.title = '导出当前番剧评论区';
-        btn.innerHTML = ENTRY_ICON_SVG + '<span>导出评论</span>';
-        const open = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            togglePanel(true);
-            if (!isExporting) switchTab('video');
-        };
-        btn.addEventListener('click', open);
-        btn.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') open(e);
-        });
-        return btn;
-    }
-
-    function buildSideToolbarEntry() {
-        const btn = document.createElement('div');
-        btn.id = ENTRY_BTN_ID;
-        btn.className = 'side-toolbar__action bili-cmt-entry-side';
-        btn.setAttribute('role', 'button');
-        btn.setAttribute('tabindex', '0');
-        btn.setAttribute('data-bce-label', '导出');
-        btn.setAttribute('data-bce-active-label', '导出中');
-        btn.setAttribute('aria-label', '导出当前页面评论区');
-        btn.title = '导出当前页面评论区';
-        btn.innerHTML = SIDE_ENTRY_ICON_SVG + '<div class="side-toolbar__action__text"><span>导出</span></div>';
-        const open = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            openPanelForTarget(getPageContext());
-        };
-        btn.addEventListener('click', open);
-        btn.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') open(e);
-        });
-        return btn;
-    }
-
-    function buildSpaceEntry(variant) {
-        const btn = document.createElement('div');
-        btn.id = ENTRY_BTN_ID;
-        btn.className = 'bili-cmt-entry-space' + (variant === 'legacy' ? ' bili-cmt-entry-space-legacy' : '');
-        btn.setAttribute('role', 'button');
-        btn.setAttribute('tabindex', '0');
-        btn.setAttribute('data-bce-label', '导出评论');
-        btn.setAttribute('data-bce-active-label', '导出中…');
-        btn.setAttribute('aria-label', '批量导出该 UP 主视频评论区');
-        btn.title = '批量导出该 UP 主视频评论区';
-        btn.innerHTML = ENTRY_ICON_SVG + '<span>导出评论</span>';
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            togglePanel(true);
-        });
-        return btn;
-    }
-
-    // ---------- 入口注入（不能打断 B 站 Vue 的渲染与 SSR 水合） ----------
-    // B 站视频页是 Vue 2 SSR：初始 HTML 里就已经有 #app[data-server-rendered="true"]
-    // 以及带 4 个子项的 .video-toolbar-left-main，而主包 video.*.js 要等播放器初始化
-    // 或 2.5s 兜底定时器后才动态加载并执行 $mount('#app')，常常晚于 window.load。
-    // 若在 Vue 2 完成水合前就往工具栏里 appendChild，VideoToolbar 会因多出子节点而
-    // hydration bailout 并移除旧的 #arc_toolbar_report，导致父级 .left-container
-    // 遍历子节点时 nextSibling 断链、整棵 #app 回退重建，触发 MainHeaderV3 挂载两次、
-    // BiliHeader(Vue 3) 重复 mount 同一个 #biliMainHeader 抛错崩溃 —— 表现就是顶栏 64px 空白。
-    // 所以三条规矩：① 确认 SSR 水合完成后才开始观察宿主；② 等宿主稳定再插；③ 路由切换前摘掉。
-    const ENTRY_STABLE_MS = 800;      // 宿主容器连续安静这么久，才认为这一轮渲染结束
-    const ENTRY_MAX_WAIT_MS = 4000;   // 兜底：等太久就不再看安静与否，避免活跃页面永远注入不了
-    const ENTRY_WATCHDOG_FAST_MS = 400;    // 看门狗：刚进页面时高频补枪
-    const ENTRY_WATCHDOG_SLOW_MS = 2000;   // 长时间没找到就降频，别一直空转
-    const ENTRY_WATCHDOG_FAST_MAX = 30000; // 高频阶段最多持续这么久
-
-    let pageLoadStamp = -1;           // -1 尚未 load；0 脚本运行时已 load；>0 load 时间戳
-    let hostSeenAt = 0;               // 首次发现宿主容器的时间
-    let hostQuietAt = 0;              // 宿主容器最后一次变动的时间
-    let observedHost = null;
-    let hostObserver = null;
-    let injectTimer = null;
-    let watchdogTimer = null;
-    let watchdogFast = true;
-    let watchdogDeadline = 0;         // 高频阶段截止点，0 表示当前没在找入口
-
-    if (document.readyState === 'complete') {
-        pageLoadStamp = 0;
-    } else {
-        window.addEventListener('load', () => { pageLoadStamp = Date.now(); }, { once: true });
-    }
-
-    function isDynamicDetailRoute() {
-        const pathname = window.location.pathname || '';
-        const hostname = window.location.hostname || '';
-        return /^\/opus\//.test(pathname)
-            || (/^t\.bilibili\.com$/.test(hostname) && /^\/(?:h5\/dynamic\/detail\/)?\d+/.test(pathname));
-    }
-
-    function findEntryHost() {
-        const pathname = window.location.pathname || '';
-        const hostname = window.location.hostname || '';
-        if (/^\/video\//.test(pathname)) {
-            for (const sel of VIDEO_ENTRY_HOSTS) {
-                const host = document.querySelector(sel);
-                if (host) return { host: host, build: buildVideoEntry };
-            }
-        }
-        if (/^\/bangumi\/play\//.test(pathname)) {
-            for (const sel of BANGUMI_ENTRY_HOSTS) {
-                const host = document.querySelector(sel);
-                if (host) return { host: host, build: buildBangumiEntry };
-            }
-        }
-        if (isDynamicDetailRoute()) {
-            for (const sel of SIDE_TOOLBAR_ENTRY_HOSTS) {
-                const host = document.querySelector(sel);
-                if (host) return { host: host, build: buildSideToolbarEntry };
-            }
-        }
-        if (/space\.bilibili\.com$/.test(hostname)) {
-            for (const item of SPACE_ENTRY_HOSTS) {
-                const host = document.querySelector(item.selector);
-                if (host) return { host: host, build: () => buildSpaceEntry(item.variant) };
-            }
-        }
-        return null;
-    }
-
-    function observeEntryHost(host) {
-        if (hostObserver) hostObserver.disconnect();
-        observedHost = host;
-        hostSeenAt = Date.now();
-        hostQuietAt = Date.now();
-        hostObserver = new MutationObserver(() => {
-            hostQuietAt = Date.now();
-            // 按钮被 Vue 重渲染冲掉了，等这轮稳定后补回来
-            if (!document.getElementById(ENTRY_BTN_ID)) {
-                scheduleInject();
-                startEntryWatchdog();   // 入口被冲掉说明工具栏重建了，重新起一轮查找
-            }
-        });
-        // 只盯直接子节点：Vue 重建整块工具栏会命中，点赞数这类文本更新不会
-        hostObserver.observe(host, { childList: true });
-    }
-
-    /** 路由切换 / 宿主被换掉之后，注入计时全部从头来过，不能沿用上一页的稳定窗口 */
-    function resetEntryState() {
-        if (hostObserver) {
-            hostObserver.disconnect();
-            hostObserver = null;
-        }
-        observedHost = null;
-        hostSeenAt = 0;
-        hostQuietAt = 0;
-    }
-
-    /** 把注入的节点摘掉（连同外层包裹），路由切换前必须调用 */
-    function removeEntry() {
-        const btn = document.getElementById(ENTRY_BTN_ID);
-        if (!btn) return;
-        const wrap = btn.closest('[data-bce="wrap"]');
-        const target = wrap || btn;
-        if (target.parentNode) target.parentNode.removeChild(target);
-    }
-
-    /**
-     * 判断宿主容器是否仍处于 SSR 未水合状态。
-     * 硬门禁：只要仍未水合，就不允许开始稳定期计时，也不受 ENTRY_MAX_WAIT_MS 兜底跳过。
-     */
-    function isHostHydrating(host) {
-        if (!host) return true;
-        // 1) 宿主或其任意祖先仍带有 Vue 2 SSR 标记 -> 明确尚未水合
-        let node = host;
-        while (node) {
-            if (typeof node.getAttribute === 'function' && node.getAttribute('data-server-rendered') !== null) {
-                return true;
-            }
-            node = node.parentNode;
-        }
-        const app = document.getElementById('app');
-        if (app && typeof app.getAttribute === 'function' && app.getAttribute('data-server-rendered') !== null) {
-            return true;
-        }
-        // 2) B 站视频页通过 __INITIAL_STATE__.insertScripts 延迟拉取主包，
-        //    即便未来切到 Vue 3 SSR（无 data-server-rendered），也需等 Vue 实例挂上后再注入
-        const state = window.__INITIAL_STATE__;
-        const isDeferredSsr = !!(state && Array.isArray(state.insertScripts) && state.insertScripts.length > 0);
-        if (isDeferredSsr && app) {
-            if (app.__vue__ || app.__vue_app__) return false;
-            node = host;
-            while (node) {
-                if (node.__vue__ || node.__vue_app__ || node.__vueParentComponent) return false;
-                node = node.parentNode;
-            }
-            return true;
-        }
-        return false;
-    }
-
-    function entryInjectAllowed() {
-        // 1) 页面没 load 完，一律不碰 B 站 DOM
-        if (pageLoadStamp < 0) return false;
-        const loadedAgo = pageLoadStamp === 0 ? Infinity : Date.now() - pageLoadStamp;
-        if (loadedAgo < 1200) return false;
-
-        // 2) 宿主必须有效、已连在文档上、已完成 SSR 水合且非空（这些条件绝不能被超时兜底跳过）
-        if (!observedHost || !observedHost.isConnected) return false;
-        if (isHostHydrating(observedHost)) return false;
-        if (observedHost.childElementCount === 0) return false;
-
-        // 3) 宿主容器在水合完成后要稳定一段时间，说明 Vue 已经把这一轮渲染走完
-        if (!hostSeenAt) return false;
-        if (Date.now() - hostSeenAt > ENTRY_MAX_WAIT_MS) return true;
-        return (Date.now() - hostQuietAt) >= ENTRY_STABLE_MS;
-    }
-
-    function tryInjectEntry() {
-        if (document.getElementById(ENTRY_BTN_ID)) return true;
-
-        const found = findEntryHost();
-        if (!found) {
-            // 首页这类没有注入位置的路由，计时清零，下次进视频页重新算
-            resetEntryState();
-            return false;
-        }
-        if (!found.host.isConnected) {
-            // 宿主已经被 Vue 整个换掉，等下一次找到新的容器
-            resetEntryState();
-            return false;
-        }
-        if (pageLoadStamp < 0 || isHostHydrating(found.host)) {
-            // 页面尚未 load 或 SSR 尚未水合：不把未水合的静态节点算进稳定期，
-            // 避免水合刚结束就立刻放行，更避免水合前提前注入打断 Vue 水合
-            resetEntryState();
-            return false;
-        }
-        if (observedHost !== found.host) observeEntryHost(found.host);
-        if (!entryInjectAllowed()) return false;
-
-        try {
-            found.host.appendChild(found.build());
-            syncDarkTheme();
-            return true;
-        } catch (e) {
-            return false;   // 容器正好被 Vue 换掉，等下一轮
-        }
-    }
-
-    /** 合并短时间内的多次触发，避免频繁操作 DOM */
-    function scheduleInject(delay = 400) {
-        if (injectTimer) return;
-        injectTimer = setTimeout(() => {
-            injectTimer = null;
-            let injected = false;
-            try { injected = tryInjectEntry(); } catch (e) { /* 不污染宿主页面 */ }
-            // 这一枪没成，而且还在查找窗口内，就交给看门狗接着补，
-            // 避免重试链断在一次失败上（窗口外不重启，免得定时器无限续命）
-            if (!injected && watchdogDeadline > Date.now()) startEntryWatchdog();
-        }, delay);
-    }
-
-    /**
-     * 看门狗：入口补枪不能只靠 DOM 事件。
-     * 页面渲染完就彻底安静了 —— 不再有变动、也就不会再触发重试，
-     * 于是入口永远不出现，表现为「从首页点进视频页没有入口，刷新一下就好了」。
-     * 所以这里独立于 DOM 事件按固定间隔补枪：
-     *   快节奏（400ms）找 30 秒，找不到就降到 2 秒继续盯，直到注入成功。
-     * 注入成功后整个定时器停掉，页面正常时零开销。
-     */
-    function startEntryWatchdog() {
-        watchdogDeadline = Date.now() + ENTRY_WATCHDOG_FAST_MAX;
-        if (watchdogTimer) return;
-
-        const tick = () => {
-            let injected = false;
-            try { injected = tryInjectEntry(); } catch (e) { /* 不污染宿主页面 */ }
-            if (injected) {
-                stopEntryWatchdog();
-                return;
-            }
-            // 快找阶段结束（页面可能长期没有可用宿主）就降频，别一直高频轮询
-            const fast = Date.now() <= watchdogDeadline;
-            if (fast !== watchdogFast) {
-                watchdogFast = fast;
-                clearInterval(watchdogTimer);
-                watchdogTimer = setInterval(tick, fast ? ENTRY_WATCHDOG_FAST_MS : ENTRY_WATCHDOG_SLOW_MS);
-            }
-        };
-
-        watchdogFast = true;
-        watchdogTimer = setInterval(tick, ENTRY_WATCHDOG_FAST_MS);
-    }
-
-    function stopEntryWatchdog() {
-        if (watchdogTimer) {
-            clearInterval(watchdogTimer);
-            watchdogTimer = null;
-        }
-        watchdogDeadline = 0;
-    }
-
-    // ---------- 全站评论区内置导出入口（<bili-comments> Shadow DOM + 旧版兜底） ----------
-    let commentScanTimer = null;
-    let commentClickTimer = null;
-    let commentClickHooked = false;
-    let selectedTargetContext = null;
-
-    function openPanelForTarget(target = {}) {
-        togglePanel(true);
-        const bvidInput = document.getElementById('video-bvid');
-        if (bvidInput && target && target.display) {
-            bvidInput.value = target.display;
-            bvidTouched = true;
-            selectedTargetContext = {
-                display: target.display,
-                type: target.type || 0,
-                oid: target.oid ? String(target.oid) : '',
-                bvid: target.bvid || '',
-                title: target.title || '',
-                sourceEl: target.sourceEl || null
-            };
-        }
-        switchTab('video');
-        syncInputActions();
-    }
-
-    function hasChildAttr(parent, attr, val) {
-        if (!parent || !parent.children) return false;
-        for (const child of parent.children) {
-            if (child && typeof child.getAttribute === 'function' && child.getAttribute(attr) === val) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    function getCommentEntryVariant(bc) {
-        if (bc && typeof bc.closest === 'function' && bc.closest('.bili-dyn-item')) {
-            return 'compact';
-        }
-        const pathname = window.location.pathname || '';
-        if (/^\/video\//.test(pathname)
-            || /^\/bangumi\/play\//.test(pathname)
-            || isDynamicDetailRoute()
-            || document.getElementById(ENTRY_BTN_ID)) {
-            return 'ghost';
-        }
-        return 'soft';
-    }
-
-    function injectBiliCommentsEntry(bc) {
-        if (!bc || pageLoadStamp < 0 || isHostHydrating(bc)) return false;
-        const srRoot = bc.shadowRoot;
-        const hdr = srRoot && typeof srRoot.querySelector === 'function'
-            ? srRoot.querySelector('bili-comments-header-renderer')
-            : null;
-        const hdrRoot = hdr && hdr.shadowRoot;
-        const navbar = hdrRoot && typeof hdrRoot.querySelector === 'function'
-            ? hdrRoot.querySelector('#navbar')
-            : null;
-        if (!navbar) return false;
-
-        if (hasChildAttr(navbar, 'data-bce-comment-entry', '1')) return false;
-
-        if (!hasChildAttr(hdrRoot, 'data-bce-shadow-style', '1')) {
-            const styleEl = document.createElement('style');
-            styleEl.setAttribute('data-bce-shadow-style', '1');
-            styleEl.textContent = BCE_SHADOW_CSS;
-            hdrRoot.appendChild(styleEl);
-        }
-
-        const variant = getCommentEntryVariant(bc);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `bce-comment-entry bce-variant-${variant}`
-            + (isPageDark() ? ' bce-dark' : '')
-            + (isExporting ? ' is-exporting' : '');
-        btn.setAttribute('data-bce-comment-entry', '1');
-        btn.setAttribute('aria-label', '导出该评论区');
-        btn.title = '导出该评论区';
-        btn.innerHTML = ENTRY_ICON_SVG + `<span>${isExporting ? '导出中…' : '导出评论'}</span>`;
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const target = readBiliCommentsTarget(bc);
-            const ctx = getPageContext();
-            if (target) {
-                const bvid = target.type === 1 ? safeAvidToBvid(target.oid) : '';
-                const display = formatTargetDisplay(target.type, target.oid, { bvid });
-                const title = getTargetTitle({
-                    type: target.type,
-                    oid: target.oid,
-                    bvid,
-                    title: (ctx.title && isSamePageTarget(target, ctx)) ? ctx.title : ''
-                }, bc);
-                openPanelForTarget({ type: target.type, oid: target.oid, bvid, display, title, sourceEl: bc });
-            } else {
-                openPanelForTarget({
-                    type: ctx.type,
-                    oid: ctx.oid,
-                    bvid: ctx.bvid,
-                    display: ctx.display || ctx.bvid || '',
-                    title: ctx.title || '',
-                    sourceEl: bc
-                });
-            }
-        });
-
-        navbar.appendChild(btn);
-        return true;
-    }
-
-    function injectLegacyCommentEntry() {
-        if (pageLoadStamp < 0) return false;
-        const selectors = ['.reply-navigation .nav-bar', '.bb-comment .comment-header'];
-        for (const sel of selectors) {
-            const host = document.querySelector(sel);
-            if (!host || !host.isConnected || !host.childElementCount) continue;
-            if (isHostHydrating(host)) continue;
-            if (hasChildAttr(host, 'data-bce-comment-entry', '1')) return false;
-
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'bili-cmt-comment-entry'
-                + (isPageDark() ? ' bili-cmt-dark' : '')
-                + (isExporting ? ' is-exporting' : '');
-            btn.setAttribute('data-bce-comment-entry', '1');
-            btn.setAttribute('aria-label', '导出该评论区');
-            btn.title = '导出该评论区';
-            btn.innerHTML = ENTRY_ICON_SVG + `<span>${isExporting ? '导出中…' : '导出评论'}</span>`;
-            btn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const ctx = getPageContext();
-                openPanelForTarget({
-                    type: ctx.type,
-                    oid: ctx.oid,
-                    bvid: ctx.bvid,
-                    display: ctx.display || ctx.bvid || '',
-                    title: ctx.title || '',
-                    sourceEl: host
-                });
-            });
-            host.appendChild(btn);
-            return true;
-        }
-        return false;
-    }
-
-    function scanCommentSectionEntries() {
-        if (typeof document.querySelectorAll !== 'function') return 0;
-        const bcs = document.querySelectorAll('bili-comments');
-        let injectedCount = 0;
-        if (bcs && bcs.length > 0) {
-            for (const bc of bcs) {
-                try {
-                    if (injectBiliCommentsEntry(bc)) injectedCount++;
-                } catch (e) { /* 不污染宿主组件 */ }
-            }
-            return injectedCount;
-        }
-        try {
-            if (injectLegacyCommentEntry()) injectedCount++;
-        } catch (e) { /* 忽略 */ }
-        return injectedCount;
-    }
-
-    function startCommentScanner() {
-        if (!commentClickHooked && typeof document.addEventListener === 'function') {
-            commentClickHooked = true;
-            document.addEventListener('click', (e) => {
-                const t = e && e.target;
-                if (!t || typeof t.closest !== 'function') return;
-                if (t.closest('.bili-dyn-action, [data-type="comment"], .comment-btn, .reply-btn')) {
-                    if (commentClickTimer) clearTimeout(commentClickTimer);
-                    commentClickTimer = setTimeout(() => {
-                        commentClickTimer = null;
-                        try { scanCommentSectionEntries(); } catch (err) { /* 忽略 */ }
-                    }, 450);
-                }
-            }, true);
-        }
-        if (commentScanTimer) return;
-        commentScanTimer = setInterval(() => {
-            if (typeof document !== 'undefined' && document.hidden) return;
-            try { scanCommentSectionEntries(); } catch (e) { /* 忽略 */ }
-        }, 1200);
-        if (commentScanTimer && typeof commentScanTimer.unref === 'function') {
-            commentScanTimer.unref();
-        }
-    }
-
-    function stopCommentScanner() {
-        if (commentScanTimer) {
-            clearInterval(commentScanTimer);
-            commentScanTimer = null;
-        }
-        if (commentClickTimer) {
-            clearTimeout(commentClickTimer);
-            commentClickTimer = null;
-        }
-    }
-
     // ---------- 面板构建 ----------
     function buildToastContainer() {
         if (document.getElementById('bili-cmt-toast-container')) return;
@@ -4218,7 +3615,10 @@
                         </div>
                     </div>
                     <div class="bili-cmt-form-group">
-                        <label>排序方式</label>
+                        <div class="bili-cmt-label-row">
+                            <label>排序方式</label>
+                            <span class="bili-cmt-hint">全量抓取建议选时间优先</span>
+                        </div>
                         <div class="bili-cmt-segmented">
                             <label class="bili-cmt-segment-item">
                                 <input type="radio" name="video-order" value="3" checked />
@@ -4784,6 +4184,613 @@
         try { scanCommentSectionEntries(); } catch (e) { /* 忽略 */ }
     }
 
+    // ---------- src/core/page-entry.js ----------
+    const VIDEO_ENTRY_HOSTS = [
+        '.video-toolbar-container-main .video-toolbar-left-main',
+        '.video-toolbar-container .video-toolbar-left-main',
+        '.video-toolbar-left-main',
+        '.video-toolbar-left',
+        '.video-toolbar'
+    ];
+
+    const BANGUMI_ENTRY_HOSTS = [
+        '.toolbar .toolbar-left',
+        '.toolbar-left'
+    ];
+
+    const SIDE_TOOLBAR_ENTRY_HOSTS = [
+        '.side-toolbar__box'
+    ];
+
+    const SPACE_ENTRY_HOSTS = [
+        { selector: '.interactions', variant: 'overlay' },
+        { selector: '.h-action', variant: 'legacy' },
+        { selector: '.upinfo-btn-panel', variant: 'legacy' }
+    ];
+
+    // ---------- Toast 通知 ----------
+
+    function getAllCommentEntryButtons() {
+        const list = [];
+        if (typeof document.querySelectorAll === 'function') {
+            const lightBtns = document.querySelectorAll('[data-bce-comment-entry="1"]');
+            for (const el of lightBtns) list.push(el);
+            const bcs = document.querySelectorAll('bili-comments');
+            for (const bc of bcs) {
+                const hdr = bc && bc.shadowRoot && bc.shadowRoot.querySelector('bili-comments-header-renderer');
+                const sr = hdr && hdr.shadowRoot;
+                if (!sr) continue;
+                const navbar = sr.querySelector('#navbar');
+                if (navbar && navbar.children) {
+                    for (const child of navbar.children) {
+                        if (child && typeof child.getAttribute === 'function' && child.getAttribute('data-bce-comment-entry') === '1') {
+                            list.push(child);
+                        }
+                    }
+                }
+            }
+        }
+        return list;
+    }
+
+    function setEntryExporting(active) {
+        const isOn = !!active;
+        const btn = document.getElementById(ENTRY_BTN_ID);
+        if (btn) {
+            btn.classList.toggle('is-exporting', isOn);
+            const activeLabel = (typeof btn.getAttribute === 'function' && btn.getAttribute('data-bce-active-label')) || '导出中…';
+            const idleLabel = (typeof btn.getAttribute === 'function' && btn.getAttribute('data-bce-label')) || '导出评论';
+            const label = btn.querySelector('span');
+            if (label) label.textContent = isOn ? activeLabel : idleLabel;
+        }
+        const text = isOn ? '导出中…' : '导出评论';
+        for (const cbtn of getAllCommentEntryButtons()) {
+            cbtn.classList.toggle('is-exporting', isOn);
+            const span = cbtn.querySelector && cbtn.querySelector('span');
+            if (span) span.textContent = text;
+        }
+    }
+
+    // ---------- 入口按钮注入 ----------
+    function buildVideoEntry() {
+        const wrap = document.createElement('div');
+        wrap.className = 'toolbar-left-item-wrap';
+        wrap.setAttribute('data-bce', 'wrap');
+        const btn = document.createElement('div');
+        btn.id = ENTRY_BTN_ID;
+        btn.className = 'bili-cmt-entry';
+        btn.setAttribute('role', 'button');
+        btn.setAttribute('tabindex', '0');
+        btn.setAttribute('data-bce-label', '导出评论');
+        btn.setAttribute('data-bce-active-label', '导出中…');
+        btn.setAttribute('aria-label', '导出当前视频评论区');
+        btn.title = '导出当前视频评论区';
+        btn.innerHTML = ENTRY_ICON_SVG + '<span>导出评论</span>';
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            togglePanel(true);
+        });
+        btn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                togglePanel(true);
+            }
+        });
+        wrap.appendChild(btn);
+        return wrap;
+    }
+
+    function buildBangumiEntry() {
+        const btn = document.createElement('span');
+        btn.id = ENTRY_BTN_ID;
+        btn.className = 'bili-cmt-entry-bangumi';
+        btn.setAttribute('role', 'button');
+        btn.setAttribute('tabindex', '0');
+        btn.setAttribute('data-bce-label', '导出评论');
+        btn.setAttribute('data-bce-active-label', '导出中…');
+        btn.setAttribute('aria-label', '导出当前番剧评论区');
+        btn.title = '导出当前番剧评论区';
+        btn.innerHTML = ENTRY_ICON_SVG + '<span>导出评论</span>';
+        const open = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            togglePanel(true);
+            if (!isExporting) switchTab('video');
+        };
+        btn.addEventListener('click', open);
+        btn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') open(e);
+        });
+        return btn;
+    }
+
+    function buildSideToolbarEntry() {
+        const btn = document.createElement('div');
+        btn.id = ENTRY_BTN_ID;
+        btn.className = 'side-toolbar__action bili-cmt-entry-side';
+        btn.setAttribute('role', 'button');
+        btn.setAttribute('tabindex', '0');
+        btn.setAttribute('data-bce-label', '导出');
+        btn.setAttribute('data-bce-active-label', '导出中');
+        btn.setAttribute('aria-label', '导出当前页面评论区');
+        btn.title = '导出当前页面评论区';
+        btn.innerHTML = SIDE_ENTRY_ICON_SVG + '<div class="side-toolbar__action__text"><span>导出</span></div>';
+        const open = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openPanelForTarget(getPageContext());
+        };
+        btn.addEventListener('click', open);
+        btn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') open(e);
+        });
+        return btn;
+    }
+
+    function buildSpaceEntry(variant) {
+        const btn = document.createElement('div');
+        btn.id = ENTRY_BTN_ID;
+        btn.className = 'bili-cmt-entry-space' + (variant === 'legacy' ? ' bili-cmt-entry-space-legacy' : '');
+        btn.setAttribute('role', 'button');
+        btn.setAttribute('tabindex', '0');
+        btn.setAttribute('data-bce-label', '导出评论');
+        btn.setAttribute('data-bce-active-label', '导出中…');
+        btn.setAttribute('aria-label', '批量导出该 UP 主视频评论区');
+        btn.title = '批量导出该 UP 主视频评论区';
+        btn.innerHTML = ENTRY_ICON_SVG + '<span>导出评论</span>';
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            togglePanel(true);
+        });
+        return btn;
+    }
+
+    // ---------- 入口注入（不能打断 B 站 Vue 的渲染与 SSR 水合） ----------
+    // B 站视频页是 Vue 2 SSR：初始 HTML 里就已经有 #app[data-server-rendered="true"]
+    // 以及带 4 个子项的 .video-toolbar-left-main，而主包 video.*.js 要等播放器初始化
+    // 或 2.5s 兜底定时器后才动态加载并执行 $mount('#app')，常常晚于 window.load。
+    // 若在 Vue 2 完成水合前就往工具栏里 appendChild，VideoToolbar 会因多出子节点而
+    // hydration bailout 并移除旧的 #arc_toolbar_report，导致父级 .left-container
+    // 遍历子节点时 nextSibling 断链、整棵 #app 回退重建，触发 MainHeaderV3 挂载两次、
+    // BiliHeader(Vue 3) 重复 mount 同一个 #biliMainHeader 抛错崩溃 —— 表现就是顶栏 64px 空白。
+    // 所以三条规矩：① 确认 SSR 水合完成后才开始观察宿主；② 等宿主稳定再插；③ 路由切换前摘掉。
+    const ENTRY_STABLE_MS = 800;      // 宿主容器连续安静这么久，才认为这一轮渲染结束
+    const ENTRY_MAX_WAIT_MS = 4000;   // 兜底：等太久就不再看安静与否，避免活跃页面永远注入不了
+    const ENTRY_WATCHDOG_FAST_MS = 400;    // 看门狗：刚进页面时高频补枪
+    const ENTRY_WATCHDOG_SLOW_MS = 2000;   // 长时间没找到就降频，别一直空转
+    const ENTRY_WATCHDOG_FAST_MAX = 30000; // 高频阶段最多持续这么久
+
+    let pageLoadStamp = -1;           // -1 尚未 load；0 脚本运行时已 load；>0 load 时间戳
+    let hostSeenAt = 0;               // 首次发现宿主容器的时间
+    let hostQuietAt = 0;              // 宿主容器最后一次变动的时间
+    let observedHost = null;
+    let hostObserver = null;
+    let injectTimer = null;
+    let watchdogTimer = null;
+    let watchdogFast = true;
+    let watchdogDeadline = 0;         // 高频阶段截止点，0 表示当前没在找入口
+
+    if (document.readyState === 'complete') {
+        pageLoadStamp = 0;
+    } else {
+        window.addEventListener('load', () => { pageLoadStamp = Date.now(); }, { once: true });
+    }
+
+    function isDynamicDetailRoute() {
+        const pathname = window.location.pathname || '';
+        const hostname = window.location.hostname || '';
+        return /^\/opus\//.test(pathname)
+            || (/^t\.bilibili\.com$/.test(hostname) && /^\/(?:h5\/dynamic\/detail\/)?\d+/.test(pathname));
+    }
+
+    function findEntryHost() {
+        const pathname = window.location.pathname || '';
+        const hostname = window.location.hostname || '';
+        if (/^\/video\//.test(pathname)) {
+            for (const sel of VIDEO_ENTRY_HOSTS) {
+                const host = document.querySelector(sel);
+                if (host) return { host: host, build: buildVideoEntry };
+            }
+        }
+        if (/^\/bangumi\/play\//.test(pathname)) {
+            for (const sel of BANGUMI_ENTRY_HOSTS) {
+                const host = document.querySelector(sel);
+                if (host) return { host: host, build: buildBangumiEntry };
+            }
+        }
+        if (isDynamicDetailRoute()) {
+            for (const sel of SIDE_TOOLBAR_ENTRY_HOSTS) {
+                const host = document.querySelector(sel);
+                if (host) return { host: host, build: buildSideToolbarEntry };
+            }
+        }
+        if (/space\.bilibili\.com$/.test(hostname)) {
+            for (const item of SPACE_ENTRY_HOSTS) {
+                const host = document.querySelector(item.selector);
+                if (host) return { host: host, build: () => buildSpaceEntry(item.variant) };
+            }
+        }
+        return null;
+    }
+
+    function observeEntryHost(host) {
+        if (hostObserver) hostObserver.disconnect();
+        observedHost = host;
+        hostSeenAt = Date.now();
+        hostQuietAt = Date.now();
+        hostObserver = new MutationObserver(() => {
+            hostQuietAt = Date.now();
+            // 按钮被 Vue 重渲染冲掉了，等这轮稳定后补回来
+            if (!document.getElementById(ENTRY_BTN_ID)) {
+                scheduleInject();
+                startEntryWatchdog();   // 入口被冲掉说明工具栏重建了，重新起一轮查找
+            }
+        });
+        // 只盯直接子节点：Vue 重建整块工具栏会命中，点赞数这类文本更新不会
+        hostObserver.observe(host, { childList: true });
+    }
+
+    /** 路由切换 / 宿主被换掉之后，注入计时全部从头来过，不能沿用上一页的稳定窗口 */
+    function resetEntryState() {
+        if (hostObserver) {
+            hostObserver.disconnect();
+            hostObserver = null;
+        }
+        observedHost = null;
+        hostSeenAt = 0;
+        hostQuietAt = 0;
+    }
+
+    /** 把注入的节点摘掉（连同外层包裹），路由切换前必须调用 */
+    function removeEntry() {
+        const btn = document.getElementById(ENTRY_BTN_ID);
+        if (!btn) return;
+        const wrap = btn.closest('[data-bce="wrap"]');
+        const target = wrap || btn;
+        if (target.parentNode) target.parentNode.removeChild(target);
+    }
+
+    /**
+     * 判断宿主容器是否仍处于 SSR 未水合状态。
+     * 硬门禁：只要仍未水合，就不允许开始稳定期计时，也不受 ENTRY_MAX_WAIT_MS 兜底跳过。
+     */
+    function isHostHydrating(host) {
+        if (!host) return true;
+        // 1) 宿主或其任意祖先仍带有 Vue 2 SSR 标记 -> 明确尚未水合
+        let node = host;
+        while (node) {
+            if (typeof node.getAttribute === 'function' && node.getAttribute('data-server-rendered') !== null) {
+                return true;
+            }
+            node = node.parentNode;
+        }
+        const app = document.getElementById('app');
+        if (app && typeof app.getAttribute === 'function' && app.getAttribute('data-server-rendered') !== null) {
+            return true;
+        }
+        // 2) B 站视频页通过 __INITIAL_STATE__.insertScripts 延迟拉取主包，
+        //    即便未来切到 Vue 3 SSR（无 data-server-rendered），也需等 Vue 实例挂上后再注入
+        const state = window.__INITIAL_STATE__;
+        const isDeferredSsr = !!(state && Array.isArray(state.insertScripts) && state.insertScripts.length > 0);
+        if (isDeferredSsr && app) {
+            if (app.__vue__ || app.__vue_app__) return false;
+            node = host;
+            while (node) {
+                if (node.__vue__ || node.__vue_app__ || node.__vueParentComponent) return false;
+                node = node.parentNode;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    function entryInjectAllowed() {
+        // 1) 页面没 load 完，一律不碰 B 站 DOM
+        if (pageLoadStamp < 0) return false;
+        const loadedAgo = pageLoadStamp === 0 ? Infinity : Date.now() - pageLoadStamp;
+        if (loadedAgo < 1200) return false;
+
+        // 2) 宿主必须有效、已连在文档上、已完成 SSR 水合且非空（这些条件绝不能被超时兜底跳过）
+        if (!observedHost || !observedHost.isConnected) return false;
+        if (isHostHydrating(observedHost)) return false;
+        if (observedHost.childElementCount === 0) return false;
+
+        // 3) 宿主容器在水合完成后要稳定一段时间，说明 Vue 已经把这一轮渲染走完
+        if (!hostSeenAt) return false;
+        if (Date.now() - hostSeenAt > ENTRY_MAX_WAIT_MS) return true;
+        return (Date.now() - hostQuietAt) >= ENTRY_STABLE_MS;
+    }
+
+    function tryInjectEntry() {
+        if (document.getElementById(ENTRY_BTN_ID)) return true;
+
+        const found = findEntryHost();
+        if (!found) {
+            // 首页这类没有注入位置的路由，计时清零，下次进视频页重新算
+            resetEntryState();
+            return false;
+        }
+        if (!found.host.isConnected) {
+            // 宿主已经被 Vue 整个换掉，等下一次找到新的容器
+            resetEntryState();
+            return false;
+        }
+        if (pageLoadStamp < 0 || isHostHydrating(found.host)) {
+            // 页面尚未 load 或 SSR 尚未水合：不把未水合的静态节点算进稳定期，
+            // 避免水合刚结束就立刻放行，更避免水合前提前注入打断 Vue 水合
+            resetEntryState();
+            return false;
+        }
+        if (observedHost !== found.host) observeEntryHost(found.host);
+        if (!entryInjectAllowed()) return false;
+
+        try {
+            found.host.appendChild(found.build());
+            syncDarkTheme();
+            return true;
+        } catch (e) {
+            return false;   // 容器正好被 Vue 换掉，等下一轮
+        }
+    }
+
+    /** 合并短时间内的多次触发，避免频繁操作 DOM */
+    function scheduleInject(delay = 400) {
+        if (injectTimer) return;
+        injectTimer = setTimeout(() => {
+            injectTimer = null;
+            let injected = false;
+            try { injected = tryInjectEntry(); } catch (e) { /* 不污染宿主页面 */ }
+            // 这一枪没成，而且还在查找窗口内，就交给看门狗接着补，
+            // 避免重试链断在一次失败上（窗口外不重启，免得定时器无限续命）
+            if (!injected && watchdogDeadline > Date.now()) startEntryWatchdog();
+        }, delay);
+    }
+
+    /**
+     * 看门狗：入口补枪不能只靠 DOM 事件。
+     * 页面渲染完就彻底安静了 —— 不再有变动、也就不会再触发重试，
+     * 于是入口永远不出现，表现为「从首页点进视频页没有入口，刷新一下就好了」。
+     * 所以这里独立于 DOM 事件按固定间隔补枪：
+     *   快节奏（400ms）找 30 秒，找不到就降到 2 秒继续盯，直到注入成功。
+     * 注入成功后整个定时器停掉，页面正常时零开销。
+     */
+    function startEntryWatchdog() {
+        watchdogDeadline = Date.now() + ENTRY_WATCHDOG_FAST_MAX;
+        if (watchdogTimer) return;
+
+        const tick = () => {
+            let injected = false;
+            try { injected = tryInjectEntry(); } catch (e) { /* 不污染宿主页面 */ }
+            if (injected) {
+                stopEntryWatchdog();
+                return;
+            }
+            // 快找阶段结束（页面可能长期没有可用宿主）就降频，别一直高频轮询
+            const fast = Date.now() <= watchdogDeadline;
+            if (fast !== watchdogFast) {
+                watchdogFast = fast;
+                clearInterval(watchdogTimer);
+                watchdogTimer = setInterval(tick, fast ? ENTRY_WATCHDOG_FAST_MS : ENTRY_WATCHDOG_SLOW_MS);
+            }
+        };
+
+        watchdogFast = true;
+        watchdogTimer = setInterval(tick, ENTRY_WATCHDOG_FAST_MS);
+    }
+
+    function stopEntryWatchdog() {
+        if (watchdogTimer) {
+            clearInterval(watchdogTimer);
+            watchdogTimer = null;
+        }
+        watchdogDeadline = 0;
+    }
+
+    // ---------- 全站评论区内置导出入口（<bili-comments> Shadow DOM + 旧版兜底） ----------
+    let commentScanTimer = null;
+    let commentClickTimer = null;
+    let commentClickHooked = false;
+    let selectedTargetContext = null;
+
+    function openPanelForTarget(target = {}) {
+        togglePanel(true);
+        const bvidInput = document.getElementById('video-bvid');
+        if (bvidInput && target && target.display) {
+            bvidInput.value = target.display;
+            bvidTouched = true;
+            selectedTargetContext = {
+                display: target.display,
+                type: target.type || 0,
+                oid: target.oid ? String(target.oid) : '',
+                bvid: target.bvid || '',
+                title: target.title || '',
+                sourceEl: target.sourceEl || null
+            };
+        }
+        switchTab('video');
+        syncInputActions();
+    }
+
+    function hasChildAttr(parent, attr, val) {
+        if (!parent || !parent.children) return false;
+        for (const child of parent.children) {
+            if (child && typeof child.getAttribute === 'function' && child.getAttribute(attr) === val) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function getCommentEntryVariant(bc) {
+        if (bc && typeof bc.closest === 'function' && bc.closest('.bili-dyn-item')) {
+            return 'compact';
+        }
+        const pathname = window.location.pathname || '';
+        if (/^\/video\//.test(pathname)
+            || /^\/bangumi\/play\//.test(pathname)
+            || isDynamicDetailRoute()
+            || document.getElementById(ENTRY_BTN_ID)) {
+            return 'ghost';
+        }
+        return 'soft';
+    }
+
+    function injectBiliCommentsEntry(bc) {
+        if (!bc || pageLoadStamp < 0 || isHostHydrating(bc)) return false;
+        const srRoot = bc.shadowRoot;
+        const hdr = srRoot && typeof srRoot.querySelector === 'function'
+            ? srRoot.querySelector('bili-comments-header-renderer')
+            : null;
+        const hdrRoot = hdr && hdr.shadowRoot;
+        const navbar = hdrRoot && typeof hdrRoot.querySelector === 'function'
+            ? hdrRoot.querySelector('#navbar')
+            : null;
+        if (!navbar) return false;
+
+        if (hasChildAttr(navbar, 'data-bce-comment-entry', '1')) return false;
+
+        if (!hasChildAttr(hdrRoot, 'data-bce-shadow-style', '1')) {
+            const styleEl = document.createElement('style');
+            styleEl.setAttribute('data-bce-shadow-style', '1');
+            styleEl.textContent = BCE_SHADOW_CSS;
+            hdrRoot.appendChild(styleEl);
+        }
+
+        const variant = getCommentEntryVariant(bc);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `bce-comment-entry bce-variant-${variant}`
+            + (isPageDark() ? ' bce-dark' : '')
+            + (isExporting ? ' is-exporting' : '');
+        btn.setAttribute('data-bce-comment-entry', '1');
+        btn.setAttribute('aria-label', '导出该评论区');
+        btn.title = '导出该评论区';
+        btn.innerHTML = ENTRY_ICON_SVG + `<span>${isExporting ? '导出中…' : '导出评论'}</span>`;
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const target = readBiliCommentsTarget(bc);
+            const ctx = getPageContext();
+            if (target) {
+                const bvid = target.type === 1 ? safeAvidToBvid(target.oid) : '';
+                const display = formatTargetDisplay(target.type, target.oid, { bvid });
+                const title = getTargetTitle({
+                    type: target.type,
+                    oid: target.oid,
+                    bvid,
+                    title: (ctx.title && isSamePageTarget(target, ctx)) ? ctx.title : ''
+                }, bc);
+                openPanelForTarget({ type: target.type, oid: target.oid, bvid, display, title, sourceEl: bc });
+            } else {
+                openPanelForTarget({
+                    type: ctx.type,
+                    oid: ctx.oid,
+                    bvid: ctx.bvid,
+                    display: ctx.display || ctx.bvid || '',
+                    title: ctx.title || '',
+                    sourceEl: bc
+                });
+            }
+        });
+
+        navbar.appendChild(btn);
+        return true;
+    }
+
+    function injectLegacyCommentEntry() {
+        if (pageLoadStamp < 0) return false;
+        const selectors = ['.reply-navigation .nav-bar', '.bb-comment .comment-header'];
+        for (const sel of selectors) {
+            const host = document.querySelector(sel);
+            if (!host || !host.isConnected || !host.childElementCount) continue;
+            if (isHostHydrating(host)) continue;
+            if (hasChildAttr(host, 'data-bce-comment-entry', '1')) return false;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'bili-cmt-comment-entry'
+                + (isPageDark() ? ' bili-cmt-dark' : '')
+                + (isExporting ? ' is-exporting' : '');
+            btn.setAttribute('data-bce-comment-entry', '1');
+            btn.setAttribute('aria-label', '导出该评论区');
+            btn.title = '导出该评论区';
+            btn.innerHTML = ENTRY_ICON_SVG + `<span>${isExporting ? '导出中…' : '导出评论'}</span>`;
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const ctx = getPageContext();
+                openPanelForTarget({
+                    type: ctx.type,
+                    oid: ctx.oid,
+                    bvid: ctx.bvid,
+                    display: ctx.display || ctx.bvid || '',
+                    title: ctx.title || '',
+                    sourceEl: host
+                });
+            });
+            host.appendChild(btn);
+            return true;
+        }
+        return false;
+    }
+
+    function scanCommentSectionEntries() {
+        if (typeof document.querySelectorAll !== 'function') return 0;
+        const bcs = document.querySelectorAll('bili-comments');
+        let injectedCount = 0;
+        if (bcs && bcs.length > 0) {
+            for (const bc of bcs) {
+                try {
+                    if (injectBiliCommentsEntry(bc)) injectedCount++;
+                } catch (e) { /* 不污染宿主组件 */ }
+            }
+            return injectedCount;
+        }
+        try {
+            if (injectLegacyCommentEntry()) injectedCount++;
+        } catch (e) { /* 忽略 */ }
+        return injectedCount;
+    }
+
+    function startCommentScanner() {
+        if (!commentClickHooked && typeof document.addEventListener === 'function') {
+            commentClickHooked = true;
+            document.addEventListener('click', (e) => {
+                const t = e && e.target;
+                if (!t || typeof t.closest !== 'function') return;
+                if (t.closest('.bili-dyn-action, [data-type="comment"], .comment-btn, .reply-btn')) {
+                    if (commentClickTimer) clearTimeout(commentClickTimer);
+                    commentClickTimer = setTimeout(() => {
+                        commentClickTimer = null;
+                        try { scanCommentSectionEntries(); } catch (err) { /* 忽略 */ }
+                    }, 450);
+                }
+            }, true);
+        }
+        if (commentScanTimer) return;
+        commentScanTimer = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            try { scanCommentSectionEntries(); } catch (e) { /* 忽略 */ }
+        }, 1200);
+        if (commentScanTimer && typeof commentScanTimer.unref === 'function') {
+            commentScanTimer.unref();
+        }
+    }
+
+    function stopCommentScanner() {
+        if (commentScanTimer) {
+            clearInterval(commentScanTimer);
+            commentScanTimer = null;
+        }
+        if (commentClickTimer) {
+            clearTimeout(commentClickTimer);
+            commentClickTimer = null;
+        }
+    }
+
+    // ---------- src/index.js ----------
     // ==========================================
     // 11. Initializer & URL Watcher
     // ==========================================
