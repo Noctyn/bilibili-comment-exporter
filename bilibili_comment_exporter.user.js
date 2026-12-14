@@ -3418,10 +3418,21 @@
 
     // ---------- 暗色模式同步 ----------
     function isPageDark() {
+        const html = document.documentElement;
+        const body = document.body;
         return !!(
-            (document.body && (document.body.classList.contains('dark') || document.body.classList.contains('bili-dark'))) ||
-            document.documentElement.classList.contains('dark') ||
-            document.documentElement.classList.contains('bili-dark') ||
+            (body && (
+                body.classList.contains('dark') ||
+                body.classList.contains('integrated-dark') ||
+                body.classList.contains('bili-dark') ||
+                body.classList.contains('bili_dark')
+            )) ||
+            (html && (
+                html.classList.contains('dark') ||
+                html.classList.contains('bili-dark') ||
+                html.classList.contains('bili_dark') ||
+                (typeof html.getAttribute === 'function' && html.getAttribute('data-dark') === 'true')
+            )) ||
             document.querySelector('.bili-dark')
         );
     }
@@ -3446,7 +3457,7 @@
         const observer = new MutationObserver(() => {
             try { syncDarkTheme(); } catch (e) { /* 忽略 */ }
         });
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-dark'] });
         if (document.body) {
             observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
         }
