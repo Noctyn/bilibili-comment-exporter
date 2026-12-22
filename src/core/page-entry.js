@@ -188,20 +188,29 @@ let watchdogDeadline = 0;         // 高频阶段截止点，0 表示当前没�
 if (document.readyState === 'complete') {
     pageLoadStamp = 0;
 } else {
-    window.addEventListener('load', () => { pageLoadStamp = Date.now(); }, { once: true });
+    const markPageReady = () => {
+        if (pageLoadStamp < 0) pageLoadStamp = Date.now();
+    };
+    window.addEventListener('load', markPageReady, { once: true });
+    // 部分页面（如 manga.bilibili.com）因慢速子资源长期停留在 readyState="interactive"，
+    // 兜底放行但依然受 isHostHydrating() 硬门禁保护，不会打断 Vue SSR 水合。
+    const loadFallbackTimer = setTimeout(markPageReady, 3000);
+    if (loadFallbackTimer && typeof loadFallbackTimer.unref === 'function') {
+        loadFallbackTimer.unref();
+    }
 }
 
 function isDynamicDetailRoute() {
-    const pathname = window.location.pathname || '';
+    const pathname = stripLocalePrefix(window.location.pathname || '');
     const hostname = window.location.hostname || '';
     return /^\/opus\//.test(pathname)
         || (/^t\.bilibili\.com$/.test(hostname) && /^\/(?:h5\/dynamic\/detail\/)?\d+/.test(pathname));
 }
 
 function findEntryHost() {
-    const pathname = window.location.pathname || '';
+    const pathname = stripLocalePrefix(window.location.pathname || '');
     const hostname = window.location.hostname || '';
-    if (/^\/video\//.test(pathname)) {
+    if (/^\/(?:video|list|medialist\/play)\//.test(pathname)) {
         for (const sel of VIDEO_ENTRY_HOSTS) {
             const host = document.querySelector(sel);
             if (host) return { host: host, build: buildVideoEntry };
@@ -440,8 +449,8 @@ function getCommentEntryVariant(bc) {
     if (bc && typeof bc.closest === 'function' && bc.closest('.bili-dyn-item')) {
         return 'compact';
     }
-    const pathname = window.location.pathname || '';
-    if (/^\/video\//.test(pathname)
+    const pathname = stripLocalePrefix(window.location.pathname || '');
+    if (/^\/(?:video|list|medialist\/play)\//.test(pathname)
         || /^\/bangumi\/play\//.test(pathname)
         || isDynamicDetailRoute()
         || document.getElementById(ENTRY_BTN_ID)) {
@@ -512,57 +521,81 @@ function injectBiliCommentsEntry(bc) {
     return true;
 }
 
-function injectLegacyCommentEntry() {
-    if (pageLoadStamp < 0) return false;
-    const selectors = ['.reply-navigation .nav-bar', '.bb-comment .comment-header'];
-    for (const sel of selectors) {
-        const host = document.querySelector(sel);
-        if (!host || !host.isConnected || !host.childElementCount) continue;
-        if (isHostHydrating(host)) continue;
-        if (hasChildAttr(host, 'data-bce-comment-entry', '1')) return false;
+function injectLegacyCommentEntries() {
+    if (pageLoadStamp < 0 || typeof document.querySelectorAll !== 'function') return 0;
+    const hostSpecs = [
+        { selector: '.reply-navigation .nav-bar', isBbHeader: false },
+        { selector: '.bb-comment .comment-header', isBbHeader: true }
+    ];
+    let injectedCount = 0;
+    for (const spec of hostSpecs) {
+        const hosts = document.querySelectorAll(spec.selector);
+        if (!hosts || !hosts.length) continue;
+        for (const host of hosts) {
+            if (!host || !host.isConnected || !host.childElementCount) continue;
+            if (isHostHydrating(host)) continue;
+            if (hasChildAttr(host, 'data-bce-comment-entry', '1')) continue;
 
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'bili-cmt-comment-entry'
-            + (isPageDark() ? ' bili-cmt-dark' : '')
-            + (isExporting ? ' is-exporting' : '');
-        btn.setAttribute('data-bce-comment-entry', '1');
-        btn.setAttribute('aria-label', '导出该评论区');
-        btn.title = '导出该评论区';
-        btn.innerHTML = ENTRY_ICON_SVG + `<span>${isExporting ? '导出中…' : '导出评论'}</span>`;
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const ctx = getPageContext();
-            openPanelForTarget({
-                type: ctx.type,
-                oid: ctx.oid,
-                bvid: ctx.bvid,
-                display: ctx.display || ctx.bvid || '',
-                title: ctx.title || '',
-                sourceEl: host
+            // 多卡片场景（如活动话题页）在容器首次挂载时就尝试捕获对应的目标快照
+            const initialTarget = readLegacyCommentTarget(host);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'bili-cmt-comment-entry'
+                + (spec.isBbHeader ? ' bili-cmt-comment-entry-legacy' : '')
+                + (isPageDark() ? ' bili-cmt-dark' : '')
+                + (isExporting ? ' is-exporting' : '');
+            btn.setAttribute('data-bce-comment-entry', '1');
+            btn.setAttribute('aria-label', '导出该评论区');
+            btn.title = '导出该评论区';
+            btn.innerHTML = ENTRY_ICON_SVG + `<span>${isExporting ? '导出中…' : '导出评论'}</span>`;
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const target = readLegacyCommentTarget(host, { allowPerfFallback: false })
+                    || initialTarget
+                    || readLegacyCommentTarget(host, { allowPerfFallback: true });
+                const ctx = getPageContext();
+                if (target) {
+                    const bvid = target.type === 1 ? safeAvidToBvid(target.oid) : '';
+                    const display = formatTargetDisplay(target.type, target.oid, { bvid });
+                    const title = getTargetTitle({
+                        type: target.type,
+                        oid: target.oid,
+                        bvid,
+                        title: (ctx.title && isSamePageTarget(target, ctx)) ? ctx.title : ''
+                    }, host);
+                    openPanelForTarget({ type: target.type, oid: target.oid, bvid, display, title, sourceEl: host });
+                } else {
+                    openPanelForTarget({
+                        type: ctx.type,
+                        oid: ctx.oid,
+                        bvid: ctx.bvid,
+                        display: ctx.display || ctx.bvid || '',
+                        title: ctx.title || '',
+                        sourceEl: host
+                    });
+                }
             });
-        });
-        host.appendChild(btn);
-        return true;
+            host.appendChild(btn);
+            injectedCount++;
+        }
     }
-    return false;
+    return injectedCount;
 }
 
 function scanCommentSectionEntries() {
     if (typeof document.querySelectorAll !== 'function') return 0;
-    const bcs = document.querySelectorAll('bili-comments');
     let injectedCount = 0;
+    const bcs = document.querySelectorAll('bili-comments');
     if (bcs && bcs.length > 0) {
         for (const bc of bcs) {
             try {
                 if (injectBiliCommentsEntry(bc)) injectedCount++;
             } catch (e) { /* 不污染宿主组件 */ }
         }
-        return injectedCount;
     }
     try {
-        if (injectLegacyCommentEntry()) injectedCount++;
+        injectedCount += injectLegacyCommentEntries();
     } catch (e) { /* 忽略 */ }
     return injectedCount;
 }
@@ -573,7 +606,7 @@ function startCommentScanner() {
         document.addEventListener('click', (e) => {
             const t = e && e.target;
             if (!t || typeof t.closest !== 'function') return;
-            if (t.closest('.bili-dyn-action, [data-type="comment"], .comment-btn, .reply-btn')) {
+            if (t.closest('.bili-dyn-action, [data-type="comment"], .comment-btn, .reply-btn, .comment-tab, .nav-tab__item, .n-dynamic')) {
                 if (commentClickTimer) clearTimeout(commentClickTimer);
                 commentClickTimer = setTimeout(() => {
                     commentClickTimer = null;

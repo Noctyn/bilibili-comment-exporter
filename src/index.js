@@ -6,10 +6,22 @@ function init() {
 
     // 脚本在 document-end 就跑了，这时 B 站自己的 Vue 还在挂载组件。
     // 我们这一步要往 <head> 塞样式、往 <body> 塞面板，DOM 量不小，
-    // 挤在别人的挂载过程里没有好处，等 load 之后再动手。
+    // 优先等 load 之后再动手；若页面因慢速子资源（如 manga.bilibili.com）长期停在 interactive，
+    // 则在 3 秒后兜底初始化（入口注入仍受 isHostHydrating 硬门禁保护）。
     if (document.readyState !== 'complete') {
-        window.addEventListener('load', init, { once: true });
-        return;
+        if (!init.__waitingLoad) {
+            init.__waitingLoad = true;
+            const runInit = () => {
+                init.__readyBypass = true;
+                init();
+            };
+            window.addEventListener('load', runInit, { once: true });
+            const initFallbackTimer = setTimeout(runInit, 3000);
+            if (initFallbackTimer && typeof initFallbackTimer.unref === 'function') {
+                initFallbackTimer.unref();
+            }
+        }
+        if (!init.__readyBypass) return;
     }
 
     const style = document.createElement('style');

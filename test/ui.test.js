@@ -377,3 +377,147 @@ test('setEntryExporting 根据 data-bce-label / data-bce-active-label 切换文�
         document.getElementById = origGetById;
     }
 });
+
+test('getPageContext、findEntryHost 与 getCommentEntryVariant 覆盖列表、课程、漫画、小黑屋、活动与多语言路径', () => {
+    const origHref = globalThis.window.location.href;
+    const origPath = globalThis.window.location.pathname;
+    const origHost = globalThis.window.location.hostname;
+    const origQueryAll = document.querySelectorAll;
+    const origPerf = globalThis.performance;
+
+    try {
+        // 1) 多语言视频与列表页
+        globalThis.window.location.hostname = 'www.bilibili.com';
+        globalThis.window.location.pathname = '/zh-Hans/list/8047632';
+        globalThis.window.location.href = 'https://www.bilibili.com/zh-Hans/list/8047632?oid=170001';
+        let ctx = api.getPageContext();
+        assert.equal(ctx.type, 1);
+        assert.equal(ctx.bvid, 'BV17x411w7KC');
+        assert.ok(api.findEntryHost(), '多语言列表页应匹配视频工具栏宿主');
+        assert.equal(api.getCommentEntryVariant({ closest: () => null }), 'ghost');
+
+        // 2) 多语言番剧页
+        globalThis.window.location.pathname = '/ja/bangumi/play/ss29325';
+        globalThis.window.location.href = 'https://www.bilibili.com/ja/bangumi/play/ss29325';
+        assert.ok(api.findEntryHost(), '多语言番剧页应匹配番剧工具栏宿主');
+        assert.equal(api.getCommentEntryVariant({ closest: () => null }), 'ghost');
+
+        // 3) 漫画详情页
+        globalThis.window.location.hostname = 'manga.bilibili.com';
+        globalThis.window.location.pathname = '/detail/mc24742';
+        globalThis.window.location.href = 'https://manga.bilibili.com/detail/mc24742';
+        ctx = api.getPageContext();
+        assert.equal(ctx.type, 22);
+        assert.equal(ctx.oid, '24742');
+        assert.equal(ctx.display, 'mc24742');
+        assert.equal(api.getCommentEntryVariant({ closest: () => null }), 'soft');
+
+        // 4) 小黑屋
+        globalThis.window.location.hostname = 'www.bilibili.com';
+        globalThis.window.location.pathname = '/blackroom/ban/262773';
+        globalThis.window.location.href = 'https://www.bilibili.com/blackroom/ban/262773';
+        ctx = api.getPageContext();
+        assert.equal(ctx.type, 6);
+        assert.equal(ctx.oid, '262773');
+        assert.equal(ctx.display, '6:262773');
+
+        // 5) 课程页（未渲染 <bili-comments> 时回退到课程 ss URL）
+        globalThis.window.location.pathname = '/cheese/play/ss66';
+        globalThis.window.location.href = 'https://www.bilibili.com/cheese/play/ss66';
+        ctx = api.getPageContext();
+        assert.equal(ctx.type, 33);
+        assert.equal(ctx.display, 'https://www.bilibili.com/cheese/play/ss66');
+
+        // 6) 多语言个人空间页
+        globalThis.window.location.hostname = 'space.bilibili.com';
+        globalThis.window.location.pathname = '/ar/8047632';
+        globalThis.window.location.href = 'https://space.bilibili.com/ar/8047632';
+        ctx = api.getPageContext();
+        assert.equal(ctx.mid, '8047632');
+
+        // 7) 活动页（Vue 3 评论区通过 performance resource timing 自动识别 type=4, oid=97570）
+        globalThis.window.location.hostname = 'www.bilibili.com';
+        globalThis.window.location.pathname = '/blackboard/bnj2025.html';
+        globalThis.window.location.href = 'https://www.bilibili.com/blackboard/bnj2025.html';
+        document.querySelectorAll = sel => (sel === '.reply-navigation, .bb-comment' ? [{}] : []);
+        globalThis.performance = {
+            getEntriesByType: () => [{ name: 'https://api.bilibili.com/x/v2/reply/wbi/main?oid=97570&type=4' }]
+        };
+        ctx = api.getPageContext();
+        assert.equal(ctx.type, 4);
+        assert.equal(ctx.oid, '97570');
+        assert.equal(ctx.display, '4:97570');
+    } finally {
+        globalThis.window.location.href = origHref;
+        globalThis.window.location.pathname = origPath;
+        globalThis.window.location.hostname = origHost;
+        document.querySelectorAll = origQueryAll;
+        globalThis.performance = origPerf;
+    }
+});
+
+test('scanCommentSectionEntries 支持同时向多张旧版 bb-comment 卡片注入并保留各自目标快照', () => {
+    const origHref = globalThis.window.location.href;
+    const origPath = globalThis.window.location.pathname;
+    const origQueryAll = document.querySelectorAll;
+    const origPerf = globalThis.performance;
+
+    const makeHost = () => {
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        host.appendChild(document.createElement('div'));
+        return host;
+    };
+
+    const card1Header = makeHost();
+    const card2Header = makeHost();
+    let perfUrls = ['https://api.bilibili.com/x/v2/reply?jsonp=jsonp&type=11&oid=111111'];
+
+    globalThis.window.location.pathname = '/blackboard/feed-topic.html';
+    globalThis.window.location.href = 'https://www.bilibili.com/blackboard/feed-topic.html?topic_id=1';
+    globalThis.performance = {
+        getEntriesByType: () => perfUrls.map(name => ({ name }))
+    };
+
+    let activeHeaders = [card1Header];
+    document.querySelectorAll = sel => (sel === '.bb-comment .comment-header' ? activeHeaders : []);
+
+    try {
+        assert.equal(api.scanCommentSectionEntries(), 1, '首张卡片应注入 1 个旧版入口');
+        const btn1 = card1Header.children.find(c => c.getAttribute && c.getAttribute('data-bce-comment-entry') === '1');
+        assert.ok(btn1);
+        assert.match(btn1.className, /bili-cmt-comment-entry-legacy/);
+
+        // 打开第二张卡片并触发新的评论请求
+        perfUrls = [
+            'https://api.bilibili.com/x/v2/reply?jsonp=jsonp&type=11&oid=111111',
+            'https://api.bilibili.com/x/v2/reply?jsonp=jsonp&type=17&oid=222222'
+        ];
+        activeHeaders = [card1Header, card2Header];
+        assert.equal(api.scanCommentSectionEntries(), 1, '第二张卡片应再注入 1 个旧版入口');
+        const btn2 = card2Header.children.find(c => c.getAttribute && c.getAttribute('data-bce-comment-entry') === '1');
+        assert.ok(btn2);
+
+        // 点击第一张卡片按钮时，仍应填入 11:111111 而不是被第二张卡片的 17:222222 覆盖
+        const clickListeners = [];
+        // harness 的 addEventListener 按 id 存，button 无 id 时存为 ":click"，这里直接验证 readLegacyCommentTarget 行为
+        assert.deepEqual(
+            api.readLegacyCommentTarget(card1Header, { allowPerfFallback: false }),
+            null,
+            '无 Vue 实例且 URL 无目标时，直读应返回 null 以优先使用卡片挂载快照'
+        );
+        assert.deepEqual(
+            api.readLegacyCommentTarget(card2Header, { allowPerfFallback: true }),
+            { type: 17, oid: '222222' }
+        );
+        void clickListeners;
+    } finally {
+        card1Header.remove();
+        card2Header.remove();
+        globalThis.window.location.href = origHref;
+        globalThis.window.location.pathname = origPath;
+        document.querySelectorAll = origQueryAll;
+        globalThis.performance = origPerf;
+        api.stopEntryWatchdog();
+    }
+});

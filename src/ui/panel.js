@@ -291,7 +291,7 @@ function buildPanel() {
                         <button type="button" id="bili-cmt-fill-bvid" class="bili-cmt-quick-fill" hidden>填入当前页面</button>
                     </div>
                     <div class="bili-cmt-input-wrap has-clear">
-                        <input type="text" id="video-bvid" placeholder="BV / 动态 / 图文 / 专栏 / 番剧链接，或 type:oid" />
+                        <input type="text" id="video-bvid" placeholder="BV / 动态 / 专栏 / 番剧 / 课程 / 漫画链接，或 type:oid" />
                         <button type="button" class="bili-cmt-input-clear" data-clear-for="video-bvid" aria-label="清空输入" title="清空">${CLEAR_ICON_SVG}</button>
                     </div>
                 </div>
@@ -664,7 +664,7 @@ function buildPanel() {
         const rawInput = bvidInput.value.trim();
         const parsed = parseCommentTarget(rawInput);
         if (!parsed) {
-            flagInvalid(bvidInput, '请输入合法的视频 / 动态 / 专栏 / 番剧链接或 ID（也支持 type:oid）');
+            flagInvalid(bvidInput, '请输入合法的视频 / 动态 / 专栏 / 番剧 / 课程 / 漫画链接或 ID（也支持 type:oid）');
             return;
         }
         // 文档：mode 2 = 仅按时间，3 = 仅按热度

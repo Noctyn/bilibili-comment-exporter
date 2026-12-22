@@ -19,7 +19,9 @@ const TAIL = /\n {4}init\(\);\n {4}watchUrlChanges\(\);/;
 const EXPOSE = `
     globalThis.__BCE = {
         md5, bvid2avid, avid2bvid, signWbiUrl, normalizeBvid, parseOidInput, parseCommentTarget,
-        resolveCommentTarget, readBiliCommentsTarget, formatTargetDisplay, getPageContext, escapeCSVField,
+        parseMidInput, stripLocalePrefix,
+        resolveCommentTarget, readBiliCommentsTarget, readPerformanceReplyTargets, readLegacyCommentTarget,
+        formatTargetDisplay, getPageContext, escapeCSVField,
         describeApiError, clampInt, apiGet, exportVideoComments, exportUpComments,
         getCachedWbiKeys, invalidateWbiKeys, sleep, rateLimiter, buildCSVBlob,
         mapWithConcurrency, buildPanel, init, handleUrlChange, syncDarkTheme,

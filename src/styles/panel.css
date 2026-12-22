@@ -1162,6 +1162,7 @@
 .bili-cmt-comment-entry.bili-cmt-dark { background: #2a2c31; color: #a2a7ae; }
 .bili-cmt-comment-entry.bili-cmt-dark:hover { color: #ff85ad; background: rgba(251, 114, 153, 0.16); }
 .bili-cmt-comment-entry.bili-cmt-dark.is-exporting { color: #ff85ad; background: rgba(251, 114, 153, 0.2); }
+.bili-cmt-comment-entry.bili-cmt-comment-entry-legacy { float: right; margin-left: 12px; margin-top: 4px; }
 
 /* ========== 降低动效偏好 ========== */
 @media (prefers-reduced-motion: reduce) {

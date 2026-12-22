@@ -541,3 +541,108 @@ test('exportVideoComments 透传自定义 type 并精确保留 19 位长 oid', a
     assert.equal(new URL(subCall).searchParams.get('type'), '17');
     assert.equal(new URL(subCall).searchParams.get('oid'), '967717348014293017');
 });
+
+test('stripLocalePrefix 归一化 B 站多语言路径且不误伤相似路径', () => {
+    for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ja', 'th', 'ar', 'pt', 'es', 'id', 'ms', 'ru', 'tr', 'vi']) {
+        assert.equal(api.stripLocalePrefix(`/${locale}/video/BV1xxxxxxxxx`), '/video/BV1xxxxxxxxx');
+        assert.equal(api.stripLocalePrefix(`/${locale}`), '/');
+        assert.equal(api.stripLocalePrefix(`/${locale}/`), '/');
+    }
+    for (const p of ['/', '/video/BV1xxxxxxxxx', '/enough/video/1', '/ko/video/1', '/video/en/1']) {
+        assert.equal(api.stripLocalePrefix(p), p);
+    }
+});
+
+test('parseCommentTarget & parseMidInput 支持课程、漫画、小黑屋、列表 oid 与多语言路径', () => {
+    const cheeseEp = api.parseCommentTarget('https://www.bilibili.com/cheese/play/ep848');
+    assert.equal(cheeseEp.type, 33);
+    assert.equal(cheeseEp.oid, '848');
+    assert.equal(cheeseEp.kind, 'cheese');
+    assert.equal(cheeseEp.needsResolve, false);
+
+    const cheeseSs = api.parseCommentTarget('https://www.bilibili.com/cheese/play/ss66');
+    assert.equal(cheeseSs.type, 33);
+    assert.equal(cheeseSs.cheeseSeasonId, '66');
+    assert.equal(cheeseSs.kind, 'cheese');
+    assert.equal(cheeseSs.needsResolve, true);
+
+    const mangaUrl = api.parseCommentTarget('https://manga.bilibili.com/detail/mc24742');
+    assert.equal(mangaUrl.type, 22);
+    assert.equal(mangaUrl.oid, '24742');
+    assert.equal(mangaUrl.targetId, 'mc24742');
+    assert.equal(mangaUrl.needsResolve, false);
+
+    const mangaI18n = api.parseCommentTarget('https://manga.bilibili.com/zh-Hant/detail/mc24742');
+    assert.equal(mangaI18n.type, 22);
+    assert.equal(mangaI18n.oid, '24742');
+
+    const mangaShort = api.parseCommentTarget('mc24742');
+    assert.equal(mangaShort.type, 22);
+    assert.equal(mangaShort.oid, '24742');
+
+    const blackroom = api.parseCommentTarget('https://www.bilibili.com/blackroom/ban/262773');
+    assert.equal(blackroom.type, 6);
+    assert.equal(blackroom.oid, '262773');
+    assert.equal(blackroom.kind, 'blackroom');
+    assert.equal(blackroom.needsResolve, false);
+
+    const listOid = api.parseCommentTarget('https://www.bilibili.com/zh-Hans/list/8047632?oid=170001');
+    assert.equal(listOid.type, 1);
+    assert.equal(listOid.oid, '170001');
+    assert.equal(listOid.bvid, 'BV17x411w7KC');
+
+    const i18nVideo = api.parseCommentTarget('https://www.bilibili.com/en/video/BV17x411w7KC');
+    assert.equal(i18nVideo.type, 1);
+    assert.equal(i18nVideo.bvid, 'BV17x411w7KC');
+
+    const i18nBgm = api.parseCommentTarget('https://www.bilibili.com/ja/bangumi/play/ss29325');
+    assert.equal(i18nBgm.seasonId, '29325');
+    assert.equal(i18nBgm.kind, 'bangumi');
+
+    assert.equal(api.parseMidInput('https://space.bilibili.com/zh-Hans/8047632'), '8047632');
+    assert.equal(api.parseMidInput('https://space.bilibili.com/ar/8047632/dynamic'), '8047632');
+});
+
+test('resolveCommentTarget 能通过 pugv/view/web/season 解析课程 ss 为 type=33 分集 oid', async () => {
+    env.setRoutes([{
+        match: 'pugv/view/web/season',
+        handler: () => ({
+            body: {
+                code: 0,
+                data: {
+                    season_id: 66,
+                    title: '高等数学上',
+                    episodes: [{ id: 848, aid: 79970927, title: '课时01' }]
+                }
+            }
+        })
+    }]);
+
+    const res = await api.resolveCommentTarget(api.parseCommentTarget('https://www.bilibili.com/cheese/play/ss66'));
+    assert.equal(res.type, 33);
+    assert.equal(res.oid, '848');
+    assert.equal(res.targetId, 'cheese_ep848');
+    assert.equal(res.title, '高等数学上');
+    assert.equal(res.needsResolve, false);
+});
+
+test('readPerformanceReplyTargets 从资源加载记录提取并去重最新评论区参数', () => {
+    const origPerf = globalThis.performance;
+    globalThis.performance = {
+        getEntriesByType: (kind) => kind === 'resource' ? [
+            { name: 'https://api.bilibili.com/x/web-interface/nav' },
+            { name: 'https://api.bilibili.com/x/v2/reply?jsonp=jsonp&type=6&oid=262773&pn=1' },
+            { name: 'https://api.bilibili.com/x/v2/reply/subject/interaction-status?oid=97570&type=4' },
+            { name: 'https://api.bilibili.com/x/v2/reply/wbi/main?oid=97570&type=4&mode=3' }
+        ] : []
+    };
+    try {
+        const targets = api.readPerformanceReplyTargets();
+        assert.deepEqual(targets, [
+            { type: 4, oid: '97570' },
+            { type: 6, oid: '262773' }
+        ]);
+    } finally {
+        globalThis.performance = origPerf;
+    }
+});

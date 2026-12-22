@@ -4,13 +4,29 @@
 // BV 号为固定 12 位、正文使用 base58 字符集（不含 0 / I / O / l）
 const BVID_PATTERN = /^BV1[1-9A-HJ-NP-Za-km-z]{9}$/;
 
+const SUPPORTED_LOCALES = [
+    'zh-Hans', 'zh-Hant', 'en', 'ja', 'th', 'ar',
+    'pt', 'es', 'id', 'ms', 'ru', 'tr', 'vi'
+];
+const LOCALE_PREFIX_PATTERN = `(?:${SUPPORTED_LOCALES.join('|')})`;
+const LOCALE_PREFIX_RE = new RegExp(`^/${LOCALE_PREFIX_PATTERN}(?=/|$)`);
+const SPACE_MID_RE = new RegExp(`space\\.bilibili\\.com\\/(?:${LOCALE_PREFIX_PATTERN}\\/)?(\\d+)`, 'i');
+const MANGA_URL_RE = new RegExp(`manga\\.bilibili\\.com\\/(?:${LOCALE_PREFIX_PATTERN}\\/)?detail\\/mc(\\d{1,12})`, 'i');
+
+function stripLocalePrefix(pathname) {
+    return String(pathname || '').replace(LOCALE_PREFIX_RE, '') || '/';
+}
+
 const COMMENT_TYPES = {
     1:  { name: '视频',     kind: 'video' },
+    4:  { name: '活动',     kind: 'activity' },
+    6:  { name: '小黑屋',   kind: 'blackroom' },
     11: { name: '图文动态', kind: 'dynamic' },
     12: { name: '专栏',     kind: 'article' },
     14: { name: '音频',     kind: 'audio' },
     17: { name: '动态',     kind: 'dynamic' },
     19: { name: '专题',     kind: 'topic' },
+    22: { name: '漫画',     kind: 'manga' },
     33: { name: '课程',     kind: 'cheese' }
 };
 
@@ -47,6 +63,7 @@ function formatTargetDisplay(type, oid, extra = {}) {
     }
     if (t === 12 && oidStr) return `cv${oidStr}`;
     if (t === 14 && oidStr) return `au${oidStr}`;
+    if (t === 22 && oidStr) return `mc${oidStr}`;
     if (t > 0 && oidStr) return `${t}:${oidStr}`;
     return extra.bvid || '';
 }
@@ -59,6 +76,9 @@ function buildTargetId(type, oid, extra = {}) {
     }
     if (t === 12 && oidStr) return `cv${oidStr}`;
     if (t === 14 && oidStr) return `au${oidStr}`;
+    if (t === 22 && oidStr) return `mc${oidStr}`;
+    if (t === 6 && oidStr) return `ban${oidStr}`;
+    if (t === 33 && oidStr) return `cheese_ep${oidStr}`;
     if (extra.dynamicId) return `dyn_${extra.dynamicId}`;
     if (t > 0 && oidStr) return `type${t}_${oidStr}`;
     return oidStr || 'unknown';
@@ -107,7 +127,7 @@ function parseCommentTarget(input) {
         };
     }
 
-    // 2) 视频链接（/video/BV... 或 ?bvid=BV...）及 /video/av...
+    // 2) 视频链接（/video/BV...、/list/...?bvid=BV... 或 ?oid=av...）及 /video/av...
     const bvUrlMatch = raw.match(/video\/(bv[0-9a-z]{10})/i) || raw.match(/[?&]bvid=(bv[0-9a-z]{10})/i);
     if (bvUrlMatch) {
         const bvid = normalizeBvid(bvUrlMatch[1]);
@@ -121,7 +141,8 @@ function parseCommentTarget(input) {
             needsResolve: false
         };
     }
-    const avUrlMatch = raw.match(/video\/av(\d{1,16})/i);
+    const avUrlMatch = raw.match(/video\/av(\d{1,16})/i)
+        || raw.match(/\/list\/[^?#]*[?&]oid=(\d{1,16})/i);
     if (avUrlMatch) {
         const bvid = safeAvidToBvid(avUrlMatch[1]);
         if (!bvid) return null;
@@ -205,6 +226,62 @@ function parseCommentTarget(input) {
             targetId: `dyn_${dynamicId}`,
             kind: 'dynamic',
             needsResolve: true
+        };
+    }
+
+    // 7.5) 课程：/cheese/play/ep<id> | ss<id>（需在通用 ep/ss 番剧匹配前判定）
+    const cheeseEpMatch = raw.match(/cheese\/play\/ep(\d{1,12})/i);
+    if (cheeseEpMatch) {
+        const oid = cheeseEpMatch[1];
+        return {
+            type: 33,
+            oid,
+            bvid: '',
+            cheeseEpId: oid,
+            targetId: `cheese_ep${oid}`,
+            kind: 'cheese',
+            needsResolve: false
+        };
+    }
+    const cheeseSsMatch = raw.match(/cheese\/play\/ss(\d{1,12})/i);
+    if (cheeseSsMatch) {
+        const cheeseSeasonId = cheeseSsMatch[1];
+        return {
+            type: 33,
+            oid: null,
+            bvid: '',
+            cheeseSeasonId,
+            targetId: `cheese_ss${cheeseSeasonId}`,
+            kind: 'cheese',
+            needsResolve: true
+        };
+    }
+
+    // 7.6) 漫画：manga.bilibili.com/(<locale>/)?detail/mc<id> 或 mc<id>
+    const mangaMatch = raw.match(MANGA_URL_RE) || raw.match(/^mc(\d{1,12})$/i);
+    if (mangaMatch) {
+        const oid = mangaMatch[1];
+        return {
+            type: 22,
+            oid,
+            bvid: '',
+            targetId: `mc${oid}`,
+            kind: 'manga',
+            needsResolve: false
+        };
+    }
+
+    // 7.7) 小黑屋：/blackroom/ban/<id>
+    const blackroomMatch = raw.match(/blackroom\/ban\/(\d{1,12})/i);
+    if (blackroomMatch) {
+        const oid = blackroomMatch[1];
+        return {
+            type: 6,
+            oid,
+            bvid: '',
+            targetId: `ban${oid}`,
+            kind: 'blackroom',
+            needsResolve: false
         };
     }
 
@@ -328,6 +405,27 @@ async function resolveCommentTarget(parsed, { signal = null } = {}) {
         };
     }
 
+    if (parsed.cheeseSeasonId) {
+        const data = await apiGet('/pugv/view/web/season', { season_id: parsed.cheeseSeasonId }, { signal });
+        const episodes = Array.isArray(data && data.episodes) ? data.episodes : [];
+        const firstEp = episodes[0];
+        if (!firstEp || !firstEp.id) {
+            throw new ApiError('未能找到对应课程分集的评论区信息');
+        }
+        const oid = String(firstEp.id);
+        const title = (data && data.title) || firstEp.title || '';
+        return {
+            ...parsed,
+            type: 33,
+            oid,
+            bvid: '',
+            targetId: `cheese_ep${oid}`,
+            kind: 'cheese',
+            title,
+            needsResolve: false
+        };
+    }
+
     if (parsed.epId || parsed.seasonId) {
         const params = parsed.epId ? { ep_id: parsed.epId } : { season_id: parsed.seasonId };
         const data = await apiGet('/pgc/view/web/season', params, { signal });
@@ -368,8 +466,8 @@ function parseMidInput(input) {
     input = input.trim();
     if (!input) return null;
 
-    // Check space URL
-    const match = input.match(/space\.bilibili\.com\/(\d+)/i);
+    // Check space URL (supports optional i18n locale prefix, e.g. /zh-Hans/12345)
+    const match = input.match(SPACE_MID_RE);
     if (match) {
         return match[1];
     }
@@ -398,7 +496,9 @@ function readBiliCommentsTarget(bc) {
         return { type: propType, oid: propOid };
     }
 
-    const rawParams = (typeof bc.getAttribute === 'function' ? bc.getAttribute('data-params') : '')
+    const rawParams = (typeof bc.getAttribute === 'function'
+        ? (bc.getAttribute('data-params') || bc.getAttribute('params'))
+        : '')
         || (typeof bc.params === 'string' ? bc.params : '');
     if (rawParams) {
         const m = String(rawParams).match(/^\s*(\d+)\s*,\s*(\d+)\s*$/);
@@ -425,7 +525,79 @@ function readBiliCommentsTarget(bc) {
     return null;
 }
 
-function getPageContext() {
+/**
+ * 从浏览器 Performance Resource Timing 中提取页面发过的 /x/v2/reply* 请求参数（最新在前）。
+ * 零侵入：不劫持 fetch/XHR/bbComment，在 Vue 3 评论区与旧版 bb-comment 活动页上可直接还原 type & oid。
+ */
+function readPerformanceReplyTargets() {
+    if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') {
+        return [];
+    }
+    const entries = performance.getEntriesByType('resource') || [];
+    const seen = new Set();
+    const results = [];
+    for (let i = entries.length - 1; i >= 0; i--) {
+        const name = entries[i] && entries[i].name;
+        if (typeof name !== 'string' || !name.includes('/x/v2/reply')) continue;
+        try {
+            const u = new URL(name);
+            const type = Number(u.searchParams.get('type'));
+            const oid = String(u.searchParams.get('oid') || '').trim();
+            if (type > 0 && /^\d+$/.test(oid)) {
+                const key = `${type}:${oid}`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    results.push({ type, oid });
+                }
+            }
+        } catch (e) { /* 忽略非法 URL */ }
+    }
+    return results;
+}
+
+/**
+ * 尝试从旧版 .bb-comment / Vue 3 .reply-navigation 宿主或其祖先动态卡片推断评论区目标。
+ */
+function readLegacyCommentTarget(hostEl, { allowPerfFallback = true } = {}) {
+    // 1) 若嵌在动态卡片中，优先尝试读取 Vue 实例上的 basic.comment_type / comment_id_str
+    let node = hostEl;
+    let depth = 0;
+    while (node && depth++ < 10) {
+        const vm = node.__vue__;
+        const basic = vm && (
+            (vm.data && vm.data.basic)
+            || (vm.item && vm.item.basic)
+            || (vm.card && vm.card.basic)
+        );
+        if (basic && Number(basic.comment_type) > 0 && /^\d+$/.test(String(basic.comment_id_str || '').trim())) {
+            return { type: Number(basic.comment_type), oid: String(basic.comment_id_str).trim() };
+        }
+        const v3 = node.__vueParentComponent;
+        const v3Props = v3 && v3.props;
+        if (v3Props && Number(v3Props.type) > 0 && /^\d+$/.test(String(v3Props.oid || '').trim())) {
+            return { type: Number(v3Props.type), oid: String(v3Props.oid).trim() };
+        }
+        node = node.parentNode;
+    }
+
+    // 2) 若当前页面 URL/单 <bili-comments> 已解析出明确的 type + oid（如小黑屋、专栏等），直接复用
+    const ctx = getPageContext({ allowPerfFallback });
+    if (ctx.type > 0 && /^\d+$/.test(String(ctx.oid || ''))) {
+        return { type: ctx.type, oid: String(ctx.oid) };
+    }
+
+    // 3) 兜底：从浏览器资源加载记录中读取最近一次 /x/v2/reply* 请求的 type & oid
+    if (allowPerfFallback) {
+        const perfTargets = readPerformanceReplyTargets();
+        if (perfTargets.length > 0) {
+            return perfTargets[0];
+        }
+    }
+
+    return null;
+}
+
+function getPageContext({ allowPerfFallback = true } = {}) {
     const url = window.location.href || '';
     let bvid = '';
     let avid = '';
@@ -440,12 +612,16 @@ function getPageContext() {
     let title = '';
 
     const bvMatch = url.match(/video\/(bv[0-9a-z]{10})/i) || url.match(/[?&]bvid=(bv[0-9a-z]{10})/i);
-    const avMatch = url.match(/video\/av(\d{1,16})/i);
-    const spaceMatch = url.match(/space\.bilibili\.com\/(\d+)/i);
-    const opusMatch = url.match(/bilibili\.com\/opus\/(\d{10,20})/i);
+    const avMatch = url.match(/video\/av(\d{1,16})/i) || url.match(/\/list\/[^?#]*[?&]oid=(\d{1,16})/i);
+    const spaceMatch = url.match(SPACE_MID_RE);
+    const opusMatch = url.match(/bilibili\.com\/(?:[a-zA-Z-]+\/)?opus\/(\d{10,20})/i);
     const tDynMatch = url.match(/t\.bilibili\.com\/(?:h5\/dynamic\/detail\/)?(\d{10,20})/i);
     const cvMatch = url.match(/read\/mobile\/(\d{1,16})/i) || url.match(/read\/cv(\d{1,16})/i);
     const auMatch = url.match(/audio\/au(\d{1,16})/i);
+    const cheeseEpMatch = url.match(/cheese\/play\/ep(\d{1,12})/i);
+    const cheeseSsMatch = url.match(/cheese\/play\/ss(\d{1,12})/i);
+    const mangaMatch = url.match(MANGA_URL_RE);
+    const blackroomMatch = url.match(/blackroom\/ban\/(\d{1,12})/i);
     const epMatch = url.match(/bangumi\/play\/ep(\d{1,12})/i);
     const ssMatch = url.match(/bangumi\/play\/ss(\d{1,12})/i);
 
@@ -508,6 +684,32 @@ function getPageContext() {
         oid = auMatch[1];
         display = `au${oid}`;
         kind = 'audio';
+    } else if (cheeseEpMatch || cheeseSsMatch) {
+        type = 33;
+        kind = 'cheese';
+        const bcs = (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function')
+            ? document.querySelectorAll('bili-comments')
+            : [];
+        const bcTarget = (bcs && bcs.length === 1) ? readBiliCommentsTarget(bcs[0]) : null;
+        if (bcTarget && bcTarget.type === 33) {
+            oid = bcTarget.oid;
+            display = `33:${oid}`;
+        } else if (cheeseEpMatch) {
+            oid = cheeseEpMatch[1];
+            display = `33:${oid}`;
+        } else if (cheeseSsMatch) {
+            display = `https://www.bilibili.com/cheese/play/ss${cheeseSsMatch[1]}`;
+        }
+    } else if (mangaMatch) {
+        type = 22;
+        oid = mangaMatch[1];
+        display = `mc${oid}`;
+        kind = 'manga';
+    } else if (blackroomMatch) {
+        type = 6;
+        oid = blackroomMatch[1];
+        display = `6:${oid}`;
+        kind = 'blackroom';
     } else if (epMatch || ssMatch) {
         kind = 'bangumi';
         if (epMatch) epId = epMatch[1];
@@ -573,6 +775,23 @@ function getPageContext() {
         }
     }
 
+    // Generic fallback #2: 单评论区的 Vue 3 / 旧版 bb-comment 页面（如活动页），从资源加载记录读取 type & oid
+    if (allowPerfFallback && !display && typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+        const legacyContainers = document.querySelectorAll('.reply-navigation, .bb-comment');
+        if (legacyContainers && legacyContainers.length === 1) {
+            const perfTargets = readPerformanceReplyTargets();
+            if (perfTargets.length > 0) {
+                const t = perfTargets[0];
+                type = t.type;
+                oid = t.oid;
+                bvid = type === 1 ? safeAvidToBvid(oid) : '';
+                if (bvid) avid = oid;
+                display = formatTargetDisplay(type, oid, { bvid });
+                kind = getCommentTypeKind(type);
+            }
+        }
+    }
+
     return { bvid, avid, mid, type, oid, display, kind, dynamicId, epId, seasonId, title };
 }
 
@@ -629,11 +848,14 @@ function getTargetTitle(target = {}, sourceEl = null) {
         }
         const selectors = [
             '.video-title',
+            '.video-toobar_title',
             '.tit',
             '.video-title-item',
             '.opus-module-title__text',
             '.bili-opus-view__title',
             '.title-container .title',
+            '.manga-title',
+            '.season-info-title',
             'h1'
         ];
         for (const sel of selectors) {
