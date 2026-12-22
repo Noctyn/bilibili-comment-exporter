@@ -1,7 +1,7 @@
 // ==========================================
 // 10. UI Generation & Control
 // ==========================================
-const SCRIPT_VERSION = '0.6.0';
+const SCRIPT_VERSION = '0.7.0';
 const ENTRY_BTN_ID = 'bili-cmt-entry';
 const SETTINGS_KEY = 'biliCmtExporter.settings.v1';
 

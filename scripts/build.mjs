@@ -46,6 +46,40 @@ function formatCssConstant(name, relPath) {
     return `    const ${name} = \`\n${indentBlock(css, 8)}\n    \`;`;
 }
 
+/**
+ * 读取 package.json / src/meta.js / src/ui/panel.js 中的版本号。
+ */
+export function readVersions() {
+    const pkg = JSON.parse(readText('package.json'));
+    const metaMatch = readText('src/meta.js').match(/^\/\/\s*@version\s+(\S+)/m);
+    const panelMatch = readText('src/ui/panel.js').match(/const\s+SCRIPT_VERSION\s*=\s*['"]([^'"]+)['"]/);
+    return {
+        packageJson: pkg.version || '',
+        meta: metaMatch ? metaMatch[1] : '',
+        panel: panelMatch ? panelMatch[1] : '',
+    };
+}
+
+/**
+ * 校验三处版本号完全一致；若传入 tag（如 v0.7.0），同时校验 tag 与版本号一致。
+ */
+export function assertVersionsConsistent(tag = '') {
+    const versions = readVersions();
+    const { packageJson, meta, panel } = versions;
+    if (!packageJson || !meta || !panel || packageJson !== meta || packageJson !== panel) {
+        throw new Error(
+            `版本号不一致：package.json=${packageJson || '(空)'}, src/meta.js=${meta || '(空)'}, src/ui/panel.js=${panel || '(空)'}。请运行 npm run bump <version> 同步。`
+        );
+    }
+    if (tag) {
+        const normalizedTag = tag.replace(/^refs\/tags\//, '').replace(/^v/, '');
+        if (normalizedTag !== packageJson) {
+            throw new Error(`Tag (${tag}) 与脚本版本号 (${packageJson}) 不一致，请先运行 npm run bump ${normalizedTag}。`);
+        }
+    }
+    return packageJson;
+}
+
 export function buildUserscript() {
     const meta = readText('src/meta.js').trimEnd();
     const parts = [
@@ -78,17 +112,25 @@ const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURL
 
 if (isDirectRun) {
     const checkOnly = process.argv.includes('--check');
+    const tagFlagIdx = process.argv.indexOf('--tag');
+    const expectedTag = tagFlagIdx >= 0 ? (process.argv[tagFlagIdx + 1] || '') : '';
     const built = buildUserscript();
 
     if (checkOnly) {
-        const current = fs.existsSync(OUTPUT_PATH)
-            ? fs.readFileSync(OUTPUT_PATH, 'utf8').replace(/\r\n/g, '\n')
-            : '';
-        if (current !== built) {
-            console.error('bilibili_comment_exporter.user.js 与 src/ 源码不一致，请先运行 npm run build。');
+        try {
+            const ver = assertVersionsConsistent(expectedTag);
+            const current = fs.existsSync(OUTPUT_PATH)
+                ? fs.readFileSync(OUTPUT_PATH, 'utf8').replace(/\r\n/g, '\n')
+                : '';
+            if (current !== built) {
+                console.error('bilibili_comment_exporter.user.js 与 src/ 源码不一致，请先运行 npm run build。');
+                process.exit(1);
+            }
+            console.log(`构建产物校验通过（v${ver}）：bilibili_comment_exporter.user.js 与 src/ 完全一致。`);
+        } catch (err) {
+            console.error(err.message);
             process.exit(1);
         }
-        console.log('构建产物校验通过：bilibili_comment_exporter.user.js 与 src/ 完全一致。');
     } else {
         fs.writeFileSync(OUTPUT_PATH, built, 'utf8');
         const lineCount = built.split('\n').length - 1;
